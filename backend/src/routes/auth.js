@@ -10,6 +10,7 @@ const {
     getProfile,
     updateProfile,
     changePassword,
+    googleAuth,
 } = require('../controllers/authController');
 const authMiddleware = require('../middleware/auth');
 const validate = require('../middleware/validate');
@@ -29,6 +30,7 @@ router.post('/register', authLimiter, registerRules, validate, register);
 router.post('/verify-email', authLimiter, verifyEmailRules, validate, verifyEmail);
 router.post('/resend-otp', authLimiter, resendOtpRules, validate, resendOtp);
 router.post('/login', strictAuthLimiter, loginRules, validate, login);
+router.post('/google', authLimiter, googleAuth);
 router.post('/forgot-password', authLimiter, forgotPasswordRules, validate, forgotPassword);
 router.post('/reset-password', strictAuthLimiter, resetPasswordRules, validate, resetPassword);
 

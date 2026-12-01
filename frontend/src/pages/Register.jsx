@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Form, Button } from 'react-bootstrap';
 import AuthLayout from '../components/AuthLayout';
 import api from '../services/api.service';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 
 const AUTH_IMAGE = 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=1200&q=80';
 
@@ -14,10 +15,19 @@ const Register = () => {
         confirmPassword: '',
     });
     const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
     const [errors, setErrors] = useState({});
     const [touchedFields, setTouchedFields] = useState({});
+    const passwordStrength = formData.password.length === 0
+        ? 0
+        : formData.password.length < 8
+            ? 1
+            : formData.password.length < 12
+                ? 2
+                : 3;
+    const passwordStrengthLabel = ['', 'Yếu', 'Vừa', 'Tốt'][passwordStrength];
     const validateField = (name, value) => {
         const newErrors = { ...errors };
         if (name === 'name') {
@@ -119,87 +129,54 @@ const Register = () => {
 
     return (
         <AuthLayout
-            logoIcon="bi-stars"
             title="Tạo tài khoản"
-            subtitle="Tham gia cùng chúng mình — rất nhiều ưu đãi đang chờ bạn"
             image={AUTH_IMAGE}
             imageAlt="Trang điểm Aura Lips"
-            visualBadge="🎁 Ưu đãi thành viên"
-            visualTitle="Gia nhập gia đình Aura"
-            visualSubtitle="Đăng ký ngay để nhận voucher giảm 15% cho đơn son đầu tiên."
+            visualBadge="AURA LIPS · MEMBER PERKS"
+            visualTitle={'Tìm thấy sắc son\nkhiến bạn là chính mình.'}
+            visualSubtitle="Gia nhập Aura để khám phá bộ sưu tập mới và nhận ưu đãi cho đơn hàng đầu tiên."
             reverse
-            visualChildren={(
-                <span className="aura-deco-heart" style={{ bottom: '25%', right: '10%' }}>💕</span>
-            )}
+            contentClassName="aura-auth-v2-register-content"
         >
             <Form onSubmit={handleSubmit}>
                 <Form.Group className="mb-3">
                     <Form.Label className="aura-form-label">Họ và tên</Form.Label>
-                    <Form.Control
-                        type="text"
-                        name="name"
-                        className={`aura-form-control ${errors.name ? 'is-invalid' : ''}`}
-                        placeholder="Tên của bạn"
-                        value={formData.name}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        required
-                    />
+                    <Form.Control type="text" name="name" className={`aura-form-control ${errors.name ? 'is-invalid' : ''}`} placeholder="Tên của bạn" value={formData.name} onChange={handleChange} onBlur={handleBlur} required />
                     {errors.name && <span className="aura-form-error">{errors.name}</span>}
                 </Form.Group>
 
                 <Form.Group className="mb-3">
                     <Form.Label className="aura-form-label">Email</Form.Label>
-                    <Form.Control
-                        type="email"
-                        name="email"
-                        className={`aura-form-control ${errors.email ? 'is-invalid' : ''}`}
-                        placeholder="abc@email.com"
-                        value={formData.email}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        required
-                    />
+                    <Form.Control type="email" name="email" className={`aura-form-control ${errors.email ? 'is-invalid' : ''}`} placeholder="abc@email.com" value={formData.email} onChange={handleChange} onBlur={handleBlur} required />
                     {errors.email && <span className="aura-form-error">{errors.email}</span>}
                 </Form.Group>
 
                 <Form.Group className="mb-3">
                     <Form.Label className="aura-form-label">Mật khẩu</Form.Label>
-                    <div className="position-relative">
-                        <Form.Control
-                            type={showPassword ? 'text' : 'password'}
-                            name="password"
-                            className={`aura-form-control pe-5 ${errors.password ? 'is-invalid' : ''}`}
-                            placeholder="••••••••"
-                            value={formData.password}
-                            onChange={handleChange}
-                            onBlur={handleBlur}
-                            required
-                        />
-                        <Button
-                            type="button"
-                            variant="link"
-                            className="position-absolute end-0 top-50 translate-middle-y text-muted"
-                            onClick={() => setShowPassword(!showPassword)}
-                        >
+                    <div className="aura-auth-v2-password">
+                        <Form.Control type={showPassword ? 'text' : 'password'} name="password" className={`aura-form-control ${errors.password ? 'is-invalid' : ''}`} placeholder="Tối thiểu 6 ký tự" value={formData.password} onChange={handleChange} onBlur={handleBlur} required />
+                        <Button type="button" variant="link" className="aura-auth-v2-password-toggle" aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setShowPassword(!showPassword)}>
                             <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
                         </Button>
                     </div>
+                    {formData.password && (
+                        <div className={`aura-auth-v2-strength strength-${passwordStrength}`} role="img" aria-label={`Độ mạnh mật khẩu: ${passwordStrengthLabel}`}>
+                            {[1, 2, 3].map((level) => <span key={level} />)}
+                            <small>{passwordStrengthLabel}</small>
+                        </div>
+                    )}
                     {errors.password && <span className="aura-form-error">{errors.password}</span>}
                 </Form.Group>
 
                 <Form.Group className="mb-4">
                     <Form.Label className="aura-form-label">Xác nhận mật khẩu</Form.Label>
-                    <Form.Control
-                        type={showPassword ? 'text' : 'password'}
-                        name="confirmPassword"
-                        className={`aura-form-control ${errors.confirmPassword ? 'is-invalid' : ''}`}
-                        placeholder="••••••••"
-                        value={formData.confirmPassword}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        required
-                    />
+                    <div className={`aura-auth-v2-password ${formData.confirmPassword && formData.confirmPassword === formData.password ? 'is-matching' : ''}`}>
+                        <Form.Control type={showConfirmPassword ? 'text' : 'password'} name="confirmPassword" className={`aura-form-control ${errors.confirmPassword ? 'is-invalid' : ''}`} placeholder="Nhập lại mật khẩu" value={formData.confirmPassword} onChange={handleChange} onBlur={handleBlur} required />
+                        {formData.confirmPassword && formData.confirmPassword === formData.password && <i className="bi bi-check-circle-fill aura-auth-v2-password-match" aria-label="Mật khẩu khớp" />}
+                        <Button type="button" variant="link" className="aura-auth-v2-password-toggle" aria-label={showConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'} onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
+                            <i className={`bi ${showConfirmPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
+                        </Button>
+                    </div>
                     {errors.confirmPassword && <span className="aura-form-error">{errors.confirmPassword}</span>}
                 </Form.Group>
 
@@ -217,6 +194,9 @@ const Register = () => {
                     )}
                 </Button>
             </Form>
+
+            <div className="aura-divider">hoặc</div>
+            <GoogleAuthButton label="Đăng ký với Google" />
 
             <p className="text-center mt-4 mb-0">
                 Đã có tài khoản?{' '}

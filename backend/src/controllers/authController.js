@@ -281,6 +281,47 @@ const changePassword = async (req, res) => {
     }
 };
 
+const googleAuth = async (req, res) => {
+    try {
+        const { credential } = req.body;
+        if (!credential) return res.status(400).json({ message: 'Thiếu thông tin xác thực Google.' });
+        if (!process.env.GOOGLE_CLIENT_ID) {
+            return res.status(503).json({ message: 'Đăng nhập Google chưa được cấu hình trên máy chủ.' });
+        }
+
+        const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+        if (!response.ok) return res.status(401).json({ message: 'Phiên xác thực Google không hợp lệ.' });
+        const googleUser = await response.json();
+        if (googleUser.aud !== process.env.GOOGLE_CLIENT_ID || googleUser.email_verified !== 'true' || !googleUser.email) {
+            return res.status(401).json({ message: 'Không thể xác minh tài khoản Google này.' });
+        }
+
+        const email = googleUser.email.toLowerCase();
+        let user = await User.findOne({ email });
+        if (!user) {
+            user = await User.create({
+                name: googleUser.name || email.split('@')[0],
+                email,
+                password: crypto.randomBytes(32).toString('hex'),
+                isVerified: true,
+            });
+        } else if (!user.isVerified) {
+            user.isVerified = true;
+            user.otp = undefined;
+            user.otpExpires = undefined;
+            await user.save({ validateBeforeSave: false });
+        }
+
+        res.json({
+            user: sanitizeUser(user),
+            token: signToken(user),
+            redirectUrl: getProfileUrl(user.role),
+        });
+    } catch (error) {
+        res.status(500).json({ message: 'Đăng nhập Google thất bại.' });
+    }
+};
+
 module.exports = {
     register,
     verifyEmail,
@@ -291,4 +332,5 @@ module.exports = {
     getProfile,
     updateProfile,
     changePassword,
+    googleAuth,
 };

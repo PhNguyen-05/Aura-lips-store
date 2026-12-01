@@ -5,8 +5,8 @@ const Footer = () => {
     return (
         <footer className="aura-footer">
             <Container>
-                <Row className="gy-4">
-                    <Col lg={4} md={6}>
+                <Row className="aura-footer-grid">
+                    <Col lg={4} md={6} className="aura-footer-brand-column">
                         <div className="aura-footer-brand d-flex align-items-center gap-2">
                             <span className="aura-brand-icon">
                                 <i className="bi bi-heart-fill" />
@@ -30,16 +30,7 @@ const Footer = () => {
                         </div>
                     </Col>
 
-                    <Col lg={2} md={6} sm={6}>
-                        <h5>Khám phá</h5>
-                        <p><Link to="/">Trang chủ</Link></p>
-                        <p><Link to="/shop">Cửa hàng</Link></p>
-                        <p><Link to="/shop?onSale=true">Khuyến mãi</Link></p>
-                        <p><Link to="/news">Tin & bài viết</Link></p>
-                        <p><Link to="/register">Đăng ký thành viên</Link></p>
-                    </Col>
-
-                    <Col lg={3} md={6} sm={6}>
+                    <Col lg={4} md={6} className="aura-footer-contact-column">
                         <h5>Liên hệ</h5>
                         <p>
                             <i className="bi bi-geo-alt me-2 text-aura" />
@@ -55,16 +46,16 @@ const Footer = () => {
                         </p>
                     </Col>
 
-                    <Col lg={3} md={6}>
+                    <Col lg={4} md={6} className="aura-footer-hours-column">
                         <h5>Giờ mở cửa</h5>
                         <p>Thứ 2 – Thứ 6: 9:00 – 21:00</p>
                         <p>Thứ 7 – CN: 10:00 – 20:00</p>
-                        <p className="mt-3 mb-0 small">
-                            © {new Date().getFullYear()} Aura Lips. Made with{' '}
-                            <i className="bi bi-heart-fill text-aura" /> in Vietnam.
-                        </p>
                     </Col>
                 </Row>
+                <div className="aura-footer-bottom">
+                    © {new Date().getFullYear()} Aura Lips. Made with{' '}
+                    <i className="bi bi-heart-fill text-aura" /> in Vietnam.
+                </div>
             </Container>
         </footer>
     );

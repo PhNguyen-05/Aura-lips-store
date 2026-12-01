@@ -1,22 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Form, Button } from 'react-bootstrap';
 import AuthLayout from '../components/AuthLayout';
 import api from '../services/api.service';
 import { useAuth } from '../hooks/useAuth';
-
-const LOGIN_IMAGES = [
-    '/login/login1.jpg',
-    '/login/login2.jpg',
-    '/login/login3.jpg',
-];
+import GoogleAuthButton from '../components/GoogleAuthButton';
 
 const Login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [currentImageIndex, setCurrentImageIndex] = useState(0);
     const [errors, setErrors] = useState({});
     const [touchedFields, setTouchedFields] = useState({});
 
@@ -24,17 +18,6 @@ const Login = () => {
     const navigate = useNavigate();
     const location = useLocation();
 
-    // Random ảnh thay đổi mỗi 10 giây
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setCurrentImageIndex((prevIndex) => 
-                (prevIndex + 1) % LOGIN_IMAGES.length
-            );
-        }, 10000); // 10000ms = 10 giây
-
-        // Cleanup khi component unmount
-        return () => clearInterval(interval);
-    }, []);
     const validateField = (name, value) => {
         const newErrors = { ...errors };
         if (name === 'email') {
@@ -131,21 +114,13 @@ const Login = () => {
 
     return (
         <AuthLayout
-            logoIcon="bi-heart-fill"
-            title="Chào mừng trở lại"
-            subtitle="Đăng nhập để khám phá bộ sưu tập son pastel dễ thương nhất"
-            image={LOGIN_IMAGES[currentImageIndex]}
+            title="Đăng nhập"
+            subtitle=""
+            image="/login/login1.jpg"
             imageAlt="Son môi Aura Lips"
-            imageKey={currentImageIndex}
-            visualBadge="✨ Bộ sưu tập mới"
-            visualTitle="Vẻ đẹp bắt đầu từ đôi môi"
-            visualSubtitle="Hàng trăm sắc son pastel — dịu dàng, quyến rũ, dễ thương như chính bạn."
-            visualChildren={(
-                <>
-                    <span className="aura-deco-heart" style={{ top: '15%', right: '12%' }}>💗</span>
-                    <span className="aura-deco-heart" style={{ top: '40%', left: '8%', animationDelay: '1s' }}>🌸</span>
-                </>
-            )}
+            visualBadge="AURA LIPS · BEAUTY ESSENTIALS"
+            visualTitle={'Một sắc son.\nMột phiên bản rạng rỡ hơn.'}
+            visualSubtitle="Khám phá những gam màu mềm mại, được chọn để tôn lên nét riêng của bạn."
         >
             <Form onSubmit={handleSubmit}>
                 <Form.Group className="mb-3">
@@ -211,16 +186,7 @@ const Login = () => {
 
             <div className="aura-divider">hoặc</div>
 
-            <div className="d-grid gap-2">
-                <Button
-                    type="button"
-                    className="btn-aura-ghost py-2"
-                    onClick={() => alert('Đăng nhập Google đang được phát triển.')}
-                >
-                    <i className="bi bi-google me-2" />
-                    Tiếp tục với Google
-                </Button>
-            </div>
+            <GoogleAuthButton />
 
             <p className="text-center mt-4 mb-0">
                 Chưa có tài khoản?{' '}

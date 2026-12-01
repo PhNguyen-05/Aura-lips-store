@@ -1,12 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Container, Row, Col, Carousel, Button } from 'react-bootstrap';
+import { useEffect, useMemo, useState } from 'react';
+import { Button, Carousel, Col, Container, Row } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
-import ArticleCard from '../components/ArticleCard';
-import MemberWelcome from '../components/MemberWelcome';
 import CategoryStrip from '../components/CategoryStrip';
-import HorizontalProductPager from '../components/HorizontalProductPager';
-import ProductLineSwiper from '../components/ProductLineSwiper';
 import api from '../services/api.service';
 import { useAuth } from '../hooks/useAuth';
 import { resolveImageUrl } from '../utils/imageUrl';
@@ -16,261 +12,157 @@ const Home = () => {
     const { user } = useAuth();
     const [promotions, setPromotions] = useState([]);
     const [promoProducts, setPromoProducts] = useState([]);
-    const [featured, setFeatured] = useState([]);
     const [bestSellers, setBestSellers] = useState([]);
-    const [mostViewed, setMostViewed] = useState([]);
     const [newProducts, setNewProducts] = useState([]);
-    const [articles, setArticles] = useState([]);
     const [categories, setCategories] = useState([]);
-    const [productLines, setProductLines] = useState([]);
 
     useEffect(() => {
+        let active = true;
         const fetchData = async () => {
-            try {
-                const [
-                    promoRes,
-                    categoryRes,
-                    saleRes,
-                    featuredRes,
-                    bestRes,
-                    viewedRes,
-                    newRes,
-                    articleRes,
-                    lineRes,
-                ] = await Promise.all([
-                    api.get('/promotions'),
-                    api.get('/categories'),
-                    api.get('/products?onSale=true&limit=4'),
-                    api.get('/products?featured=true&limit=4'),
-                    api.get('/products/top-selling?limit=10'),
-                    api.get('/products/top-viewed?limit=10'),
-                    api.get('/products?sort=newest&limit=4'),
-                    api.get('/articles?featured=true&limit=3'),
-                    api.get('/products/lines?lineLimit=24&productLimit=12'),
-                ]);
+            const requests = await Promise.allSettled([
+                api.get('/promotions'),
+                api.get('/categories'),
+                api.get('/products?onSale=true&limit=4'),
+                api.get('/products/top-selling?limit=4'),
+                api.get('/products?sort=newest&limit=4'),
+            ]);
+            if (!active) return;
 
-                setPromotions(promoRes.data || []);
-                setCategories(categoryRes.data || []);
-                setPromoProducts((saleRes.data?.data || []).slice(0, 4));
-                setFeatured((featuredRes.data?.data || []).slice(0, 4));
-                setBestSellers(bestRes.data?.data || []);
-                setMostViewed(viewedRes.data?.data || []);
-                setNewProducts((newRes.data?.data || []).slice(0, 4));
-                setProductLines(lineRes.data || []);
-                const articlesData = articleRes.data || [];
-                setArticles(
-                    articlesData.length
-                        ? articlesData
-                        : (await api.get('/articles?limit=3')).data || []
-                );
-            } catch (err) {
-                console.error('Home fetch error:', err.message);
-            }
+            const data = requests.map((result) => result.status === 'fulfilled' ? result.value.data : null);
+            setPromotions(Array.isArray(data[0]) ? data[0] : []);
+            setCategories(Array.isArray(data[1]) ? data[1] : []);
+            setPromoProducts(data[2]?.data || []);
+            setBestSellers(data[3]?.data || []);
+            setNewProducts(data[4]?.data || []);
         };
+
         fetchData();
+        return () => { active = false; };
     }, []);
 
-    const renderProducts = (list, emptyText) =>
-        list.length > 0 ? (
-            <Row className="g-4">
-                {list.map((product, i) => (
-                    <Col key={product._id} sm={6} lg={3} className={`animate-fade-in-up delay-${Math.min(i + 1, 4)}`}>
-                        <ProductCard product={product} />
-                    </Col>
-                ))}
-            </Row>
-        ) : (
-            <p className="text-center text-muted py-4">{emptyText}</p>
-        );
+    const heroSlides = useMemo(() => {
+        const slides = promotions
+            .filter((promotion) => promotion.title)
+            .map((promotion) => ({
+                image: resolveImageUrl(promotion.image, resolveImageUrl('/home-hero.png')),
+                title: promotion.title,
+                subtitle: promotion.description,
+                link: promotion.link || '/shop?onSale=true',
+            }));
 
-    const heroSlides = promotions.length > 0
-        ? promotions.map((p) => ({
-            image: resolveImageUrl(p.image, resolveImageUrl('/product/1.jpg')),
-            badge: p.discountText || 'Khuyến mãi',
-            title: p.title,
-            subtitle: p.description,
-            link: p.link || '/shop',
-        }))
-        : [
-            {
-                image: resolveImageUrl('/product/1.jpg'),
-                badge: '✨ Sale',
-                title: 'Ưu đãi son môi',
-                subtitle: 'Giảm đến 50% — Số lượng có hạn',
-                link: '/shop?onSale=true',
-            },
-        ];
+        return slides.length ? slides : [{
+            image: resolveImageUrl('/home-hero.png'),
+            title: 'Sắc son dành riêng cho bạn',
+            subtitle: 'Khám phá màu son yêu thích và ưu đãi đang có tại Aura Lips.',
+            link: '/shop',
+        }];
+    }, [promotions]);
+
+    const renderProducts = (products) => (
+        <Row className="g-4 aura-home-products">
+            {products.slice(0, 4).map((product) => (
+                <Col key={product._id} xs={6} lg={3}>
+                    <ProductCard product={product} showQuickActions />
+                </Col>
+            ))}
+        </Row>
+    );
 
     return (
-        <>
-            <Container className="pt-3">
-                <MemberWelcome />
-            </Container>
-
-            {/* Hero — khuyến mãi từ API */}
-            <section className="aura-hero">
-                <Carousel fade interval={5000}>
-                    {heroSlides.map((slide, idx) => (
-                        <Carousel.Item key={idx}>
-                            <img src={slide.image} alt={slide.title} className="aura-hero-img" />
-                            <div className="aura-hero-overlay">
-                                <div className="aura-hero-content animate-fade-in-up">
-                                    <span className="aura-hero-badge">{slide.badge}</span>
-                                    <h1 className="aura-hero-title font-display">{slide.title}</h1>
-                                    <p className="aura-hero-subtitle">{slide.subtitle}</p>
-                                    <Button as={Link} to={slide.link} className="btn-aura btn-lg px-5 py-3">
-                                        <i className="bi bi-tag me-2" />
-                                        Xem khuyến mãi
-                                    </Button>
+        <div className="aura-home">
+            <section className="aura-home-hero" aria-label="Ưu đãi nổi bật">
+                <Carousel fade interval={6000} controls={heroSlides.length > 1} indicators={heroSlides.length > 1} pause="hover">
+                    {heroSlides.map((slide, index) => (
+                        <Carousel.Item key={`${slide.title}-${index}`}>
+                            <img src={slide.image} alt={slide.title} className="aura-home-hero-image" />
+                            <div className="aura-home-hero-shade" />
+                            <Container className="aura-home-hero-container">
+                                <div className="aura-home-hero-copy">
+                                    <h1>{slide.title}</h1>
+                                    {slide.subtitle && <p>{slide.subtitle}</p>}
+                                    <div className="aura-home-hero-actions">
+                                        <Button as={Link} to={slide.link} className="aura-home-button aura-home-button-light">
+                                            Khám phá ngay <i className="bi bi-arrow-right ms-2" />
+                                        </Button>
+                                        <Button as={Link} to="/shop" className="aura-home-button aura-home-button-quiet">
+                                            Xem tất cả sản phẩm
+                                        </Button>
+                                    </div>
                                 </div>
-                            </div>
+                            </Container>
                         </Carousel.Item>
                     ))}
                 </Carousel>
             </section>
 
-            <Container>
-                <Row className="aura-trust-bar g-3 animate-fade-in-up delay-2">
-                    {[
-                        { icon: 'bi-truck', label: `Freeship đơn ${formatCurrency(300000)}` },
-                        { icon: 'bi-patch-check', label: 'Chính hãng 100%' },
-                        { icon: 'bi-gift', label: 'Quà tặng đơn đầu' },
-                        { icon: 'bi-arrow-repeat', label: 'Đổi trả 7 ngày' },
-                    ].map((item) => (
-                        <Col key={item.label} xs={6} md={3}>
-                            <div className="aura-trust-item">
-                                <i className={`bi ${item.icon}`} />
-                                <span>{item.label}</span>
-                            </div>
-                        </Col>
-                    ))}
-                </Row>
+            <Container className="aura-home-promise-wrap">
+                <div className="aura-home-promise">
+                    <div><i className="bi bi-patch-check" /><span><strong>Chính hãng</strong><small>Cam kết nguồn gốc</small></span></div>
+                    <div><i className="bi bi-truck" /><span><strong>Giao hàng nhanh</strong><small>Freeship từ {formatCurrency(300000)}</small></span></div>
+                    <div><i className="bi bi-arrow-repeat" /><span><strong>Đổi trả dễ dàng</strong><small>Hỗ trợ trong 7 ngày</small></span></div>
+                    <div><i className="bi bi-credit-card" /><span><strong>Thanh toán an tâm</strong><small>Nhiều hình thức linh hoạt</small></span></div>
+                </div>
             </Container>
 
-            {/* 5 thương hiệu */}
-            <section className="aura-section pt-0">
-                <Container>
-                    <header className="aura-section-header mb-3">
-                        <span className="aura-section-tag">Thương hiệu</span>
-                        <h2 className="aura-section-title font-display">Mua theo danh mục</h2>
-                    </header>
-                    <CategoryStrip categories={categories} />
-                </Container>
-            </section>
-
-            {productLines.length > 0 && (
-                <>
-                    <section className="aura-section pb-0">
-                        <Container>
-                            <header className="aura-section-header">
-                                <span className="aura-section-tag">Dòng son</span>
-                                <h2 className="aura-section-title font-display">Màu son theo từng dòng</h2>
-                                <p className="aura-section-desc">
-                                    Mỗi dòng son là một mục riêng, kéo ngang để xem đầy đủ các màu trong cùng bộ sưu tập.
-                                </p>
-                            </header>
-                        </Container>
-                    </section>
-
-                    {productLines.map((line) => (
-                        <ProductLineSwiper key={line.lineSlug} line={line} />
-                    ))}
-                </>
+            {categories.length > 0 && (
+                <section className="aura-home-section aura-home-category-section">
+                    <Container>
+                        <div className="aura-home-section-heading">
+                            <div><span className="aura-home-section-kicker">Tìm đúng gu của bạn</span><h2>Mua theo thương hiệu</h2></div>
+                            <Link to="/shop" className="aura-home-text-link">Tất cả thương hiệu <i className="bi bi-arrow-right" /></Link>
+                        </div>
+                        <CategoryStrip categories={categories} limit={5} />
+                    </Container>
+                </section>
             )}
 
-            {/* Sản phẩm khuyến mãi */}
-            <section className="aura-section" style={{ background: 'linear-gradient(180deg, var(--peach) 0%, var(--cream) 100%)' }}>
-                <Container>
-                    <header className="aura-section-header">
-                        <span className="aura-section-tag">🎁 Khuyến mãi</span>
-                        <h2 className="aura-section-title font-display">Đang giảm giá</h2>
-                        <p className="aura-section-desc">Sản phẩm son đang sale — mua ngay kẻo lỡ</p>
-                    </header>
-                    {renderProducts(promoProducts, 'Chưa có sản phẩm khuyến mãi.')}
-                    <div className="text-center mt-3">
-                        <Button as={Link} to="/shop?onSale=true" className="btn-aura-outline">
-                            Xem tất cả khuyến mãi
-                        </Button>
-                    </div>
-                </Container>
-            </section>
+            {bestSellers.length > 0 && (
+                <section className="aura-home-section aura-home-product-section">
+                    <Container>
+                        <div className="aura-home-section-heading">
+                            <div><span className="aura-home-section-kicker">Được yêu thích</span><h2>Sản phẩm bán chạy</h2><p>Những lựa chọn được khách hàng Aura Lips yêu thích nhất.</p></div>
+                            <Link to="/shop?sort=sold" className="aura-home-text-link">Xem tất cả <i className="bi bi-arrow-right" /></Link>
+                        </div>
+                        {renderProducts(bestSellers)}
+                    </Container>
+                </section>
+            )}
 
-            {/* Nổi bật */}
-            <section className="aura-section aura-section-blush">
-                <Container>
-                    <header className="aura-section-header">
-                        <span className="aura-section-tag">Nổi bật</span>
-                        <h2 className="aura-section-title font-display">Sản phẩm nổi bật</h2>
-                    </header>
-                    {renderProducts(featured, 'Chưa có sản phẩm nổi bật.')}
-                </Container>
-            </section>
+            {promoProducts.length > 0 && (
+                <section className="aura-home-section aura-home-sale-section">
+                    <Container>
+                        <div className="aura-home-section-heading">
+                            <div><span className="aura-home-section-kicker"><i className="bi bi-lightning-charge-fill" /> Ưu đãi đang diễn ra</span><h2>Giá tốt hôm nay</h2><p>Một vài sắc son yêu thích đang có mức giá đặc biệt.</p></div>
+                            <Link to="/shop?onSale=true" className="aura-home-text-link">Tất cả ưu đãi <i className="bi bi-arrow-right" /></Link>
+                        </div>
+                        {renderProducts(promoProducts)}
+                    </Container>
+                </section>
+            )}
 
-            <HorizontalProductPager
-                title="🔥 Bán chạy"
-                subtitle="Top 10 sản phẩm bán chạy nhất"
-                products={bestSellers}
-                viewAllLink="/shop?sort=sold"
-            />
-
-            <HorizontalProductPager
-                title="👁️ Xem nhiều"
-                subtitle="Top 10 sản phẩm được xem nhiều nhất"
-                products={mostViewed}
-                viewAllLink="/shop?sort=views"
-            />
-
-            {/* Mới nhất */}
-            <section className="aura-section aura-section-lavender">
-                <Container>
-                    <header className="aura-section-header">
-                        <span className="aura-section-tag">✨ Mới nhất</span>
-                        <h2 className="aura-section-title font-display">Mới ra mắt</h2>
-                    </header>
-                    {renderProducts(newProducts, 'Sản phẩm mới sắp có!')}
-                </Container>
-            </section>
-
-            {/* Tin & bài viết */}
-            <section className="aura-section pb-5">
-                <Container>
-                    <header className="aura-section-header">
-                        <span className="aura-section-tag">📰 Tin tức</span>
-                        <h2 className="aura-section-title font-display">Tin & bài viết</h2>
-                    </header>
-                    {articles.length > 0 ? (
-                        <Row className="g-4">
-                            {articles.map((a) => (
-                                <Col key={a._id} md={4}>
-                                    <ArticleCard article={a} />
-                                </Col>
-                            ))}
-                        </Row>
-                    ) : (
-                        <p className="text-center text-muted">Chưa có bài viết.</p>
-                    )}
-                    <div className="text-center mt-4">
-                        <Button as={Link} to="/news" className="btn-aura-outline">
-                            Xem tất cả tin & bài viết
-                        </Button>
-                    </div>
-                </Container>
-            </section>
+            {newProducts.length > 0 && (
+                <section className="aura-home-section aura-home-product-section">
+                    <Container>
+                        <div className="aura-home-section-heading">
+                            <div><span className="aura-home-section-kicker">Vừa lên kệ</span><h2>Mới đến Aura Lips</h2></div>
+                            <Link to="/shop?sort=newest" className="aura-home-text-link">Khám phá bộ sưu tập <i className="bi bi-arrow-right" /></Link>
+                        </div>
+                        {renderProducts(newProducts)}
+                    </Container>
+                </section>
+            )}
 
             {!user && (
-                <section className="aura-section pb-5">
+                <section className="aura-home-member-section">
                     <Container>
-                        <div className="aura-promo-banner">
-                            <h3 className="font-display">Giảm 15% cho thành viên mới</h3>
-                            <p>Đăng ký — nhận mã AURA15 cho đơn son đầu tiên</p>
-                            <Button as={Link} to="/register" className="btn-aura-ghost btn-lg px-4">
-                                Đăng ký miễn phí
-                            </Button>
+                        <div className="aura-home-member-card">
+                            <div><span className="aura-home-section-kicker">Aura Lips Member</span><h2>Đẹp hơn mỗi ngày,<br />ưu đãi hơn mỗi lần mua.</h2><p>Tạo tài khoản để lưu lựa chọn yêu thích và nhận thông tin ưu đãi mới.</p></div>
+                            <Button as={Link} to="/register" className="aura-home-button aura-home-button-dark">Tạo tài khoản <i className="bi bi-arrow-right ms-2" /></Button>
                         </div>
                     </Container>
                 </section>
             )}
-        </>
+        </div>
     );
 };
 
