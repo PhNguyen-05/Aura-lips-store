@@ -1,15 +1,17 @@
 /**
- * Chạy: npm run seed (từ thư mục backend)
+ * Nạp bổ sung an toàn: npm run seed:sample (từ thư mục backend)
+ * Ghi đè collections mẫu: npm run seed (cần ALLOW_DESTRUCTIVE_SEED=true)
  * Danh mục = 5 thương hiệu trong frontend/public/
  * Ảnh sản phẩm: đường dẫn /{thư-mục}/{file}
  */
 require('dotenv').config();
 const connectDB = require('./config/database');
 
+const isInsertOnly = process.argv.includes('--mode=insert-only');
 if (process.env.NODE_ENV !== 'development') {
     throw new Error('Seed script is only available when NODE_ENV=development.');
 }
-if (process.env.ALLOW_DESTRUCTIVE_SEED !== 'true') {
+if (!isInsertOnly && process.env.ALLOW_DESTRUCTIVE_SEED !== 'true') {
     throw new Error('Set ALLOW_DESTRUCTIVE_SEED=true in a development environment to run the destructive seed.');
 }
 
@@ -336,14 +338,22 @@ const PRODUCT_TEMPLATES = [
 const seed = async () => {
     await connectDB();
 
-    await Promise.all([
-        Category.deleteMany({}),
-        Product.deleteMany({}),
-        Promotion.deleteMany({}),
-        Article.deleteMany({}),
-    ]);
+    if (!isInsertOnly) {
+        await Promise.all([
+            Category.deleteMany({}),
+            Product.deleteMany({}),
+            Promotion.deleteMany({}),
+            Article.deleteMany({}),
+        ]);
+    }
 
-    const cats = await Category.insertMany(BRAND_CATEGORIES);
+    const cats = isInsertOnly
+        ? await Promise.all(BRAND_CATEGORIES.map((category) => Category.findOneAndUpdate(
+            { slug: category.slug },
+            { $setOnInsert: category },
+            { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+        )))
+        : await Category.insertMany(BRAND_CATEGORIES);
     const catBySlug = Object.fromEntries(cats.map((c) => [c.slug, c]));
 
     const products = PRODUCT_TEMPLATES.flatMap((p) => {
@@ -354,9 +364,19 @@ const seed = async () => {
         );
     });
 
-    await Product.insertMany(products);
+    if (isInsertOnly) {
+        for (const product of products) {
+            await Product.findOneAndUpdate(
+                { sku: product.sku },
+                { $setOnInsert: product },
+                { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+            );
+        }
+    } else {
+        await Product.insertMany(products);
+    }
 
-    await Promotion.insertMany([
+    const promotions = [
         {
             title: 'Sale BBIA & Merzy',
             description: 'Giảm giá các dòng son Merzy trong tuần này',
@@ -381,9 +401,20 @@ const seed = async () => {
             link: '/shop?category=' + catBySlug['3ce']._id,
             order: 3,
         },
-    ]);
+    ];
+    if (isInsertOnly) {
+        for (const promotion of promotions) {
+            await Promotion.findOneAndUpdate(
+                { title: promotion.title },
+                { $setOnInsert: promotion },
+                { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+            );
+        }
+    } else {
+        await Promotion.insertMany(promotions);
+    }
 
-    await Article.insertMany([
+    const articles = [
         {
             title: 'Review son Into You EM08',
             excerpt: 'Màu MLBB dễ dùng mỗi ngày.',
@@ -411,9 +442,21 @@ const seed = async () => {
             categoryLabel: 'Hướng dẫn',
             isFeatured: false,
         },
-    ]);
+    ];
+    if (isInsertOnly) {
+        for (const article of articles) {
+            const slug = slugify(article.title);
+            await Article.findOneAndUpdate(
+                { $or: [{ title: article.title }, { slug }] },
+                { $setOnInsert: { ...article, slug } },
+                { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+            );
+        }
+    } else {
+        await Article.insertMany(articles);
+    }
 
-    console.log('✅ Seed hoàn tất — 5 danh mục thương hiệu:');
+    console.log(`✅ ${isInsertOnly ? 'Nạp bổ sung' : 'Seed ghi đè'} hoàn tất — 5 danh mục thương hiệu:`);
     cats.forEach((c) => {
         const count = products.filter(
             (p) => p.category.toString() === c._id.toString()
@@ -425,6 +468,7 @@ const seed = async () => {
 };
 
 seed().catch((err) => {
-    console.error('❌ Seed lỗi:', err);
+    const errorType = /^[A-Za-z][A-Za-z0-9]*$/.test(err?.name || '') ? err.name : 'Error';
+    console.error(`[Aura Lips] Seed thất bại (${errorType}). Kiểm tra kết nối database và quyền của database user.`);
     process.exit(1);
 });

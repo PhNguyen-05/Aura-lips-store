@@ -8,6 +8,7 @@
     "dev": "nodemon ./src/server.js",
     "start": "node ./src/server.js",
     "seed": "node ./src/seed.js",
+    "seed:sample": "node ./src/seed.js --mode=insert-only",
     "migrate:cart-index": "node ./scripts/migrateCartUniqueUsers.js"
   },
   "keywords": [

@@ -279,6 +279,11 @@ const createOrder = async (req, res) => {
                 return res.status(200).json({ message: 'Đơn hàng đã được tạo từ yêu cầu trước đó.', order: existingOrder });
             }
         }
+        if (/transaction numbers are only allowed|replica set member or mongos/i.test(error.message || '')) {
+            return res.status(503).json({
+                message: 'MongoDB hiện chưa hỗ trợ transaction. Hãy cấu hình MongoDB thành replica set rồi thử đặt hàng lại.',
+            });
+        }
         if (error.statusCode) return res.status(error.statusCode).json({ message: error.message });
         return respondWithInternalError(res, error);
     } finally {

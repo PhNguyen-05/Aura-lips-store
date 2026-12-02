@@ -220,6 +220,18 @@ test('retrying checkout with the same idempotency key returns the original order
     assert.equal(state.product.stock, 1);
 });
 
+test('checkout explains when MongoDB is running without transaction support', async (t) => {
+    mongoose.startSession = async () => {
+        throw new Error('Transaction numbers are only allowed on a replica set member or mongos');
+    };
+    t.after(restoreModels);
+
+    const response = await checkout(USER_IDS[0]);
+
+    assert.equal(response.statusCode, 503);
+    assert.match(response.body.message, /replica set/i);
+});
+
 test('concurrent checkouts cannot oversell the last unit', async (t) => {
     const state = buildHarness(1, 2);
     t.after(restoreModels);
