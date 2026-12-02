@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { CartContext } from '../context/CartContext';
 import { Navbar as BootstrapNavbar, Nav, Container, Button, Badge } from 'react-bootstrap';
+import BrandLogo from './BrandLogo';
 
 const Navbar = () => {
     const { user, logout, isAdmin } = useAuth();
@@ -34,8 +35,7 @@ const Navbar = () => {
         >
             <Container>
                 <BootstrapNavbar.Brand as={Link} to="/" className="aura-brand">
-                   <img src="/logo.png" alt="Aura Lips Logo" className="aura-brand-logo" />
-                    Aura Lips
+                    <BrandLogo />
                 </BootstrapNavbar.Brand>
 
                 <BootstrapNavbar.Toggle aria-controls="aura-nav" />

@@ -1,5 +1,6 @@
 import { Container, Row, Col } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
+import BrandLogo from './BrandLogo';
 
 const Footer = () => {
     return (
@@ -7,11 +8,8 @@ const Footer = () => {
             <Container>
                 <Row className="aura-footer-grid">
                     <Col lg={4} md={6} className="aura-footer-brand-column">
-                        <div className="aura-footer-brand d-flex align-items-center gap-2">
-                            <span className="aura-brand-icon">
-                                <i className="bi bi-heart-fill" />
-                            </span>
-                            Aura Lips
+                        <div className="aura-footer-brand">
+                            <BrandLogo />
                         </div>
                         <p className="mb-3">
                             Thương hiệu son môi dịu dàng — tôn vinh vẻ đẹp tự nhiên của đôi môi bạn

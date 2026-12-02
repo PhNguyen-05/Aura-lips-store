@@ -159,24 +159,14 @@ h1, h2, h3, h4, .font-display {
   gap: 0.5rem;
 }
 
-.aura-brand-logo {
-  height: 44px;
-  width: auto;
-  max-width: 44px;
-  object-fit: contain;
-}
-
-.aura-brand-icon {
-  width: 42px;
-  height: 42px;
-  background: var(--gradient-btn);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 1.2rem;
-  box-shadow: 0 4px 14px rgba(232, 145, 168, 0.35);
+.aura-wordmark { display: inline-flex; align-items: center; }
+.aura-wordmark-name {
+  color: #30272b;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
 }
 
 .aura-nav-link {
@@ -382,12 +372,9 @@ h1, h2, h3, h4, .font-display {
 }
 
 .aura-footer-brand {
-  font-family: var(--font-display);
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--text-heading);
   margin-bottom: 0.75rem;
 }
+.aura-footer-brand .aura-wordmark-name { font-size: 1.8rem; }
 
 .aura-footer h5 {
   font-family: var(--font-body);
@@ -653,18 +640,7 @@ h1, h2, h3, h4, .font-display {
   letter-spacing: -0.03em;
 }
 
-.aura-auth-v2-brand strong { color: var(--auth-accent); font-weight: 600; }
-.aura-auth-v2-brand-mark {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border: 1px solid rgba(167, 94, 120, 0.2);
-  border-radius: 13px;
-  background: #f5e9ec;
-  color: var(--auth-accent);
-  font-size: 0.95rem;
-}
+.aura-auth-v2-brand .aura-wordmark-name { font-size: 1.65rem; }
 
 .aura-auth-v2-eyebrow {
   display: block;

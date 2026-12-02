@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import BrandLogo from './BrandLogo';
 
 const AuthLayout = ({
     children,
@@ -17,8 +18,7 @@ const AuthLayout = ({
         <section className="aura-auth-v2-form">
             <div className={`aura-auth-v2-content ${contentClassName}`}>
                 <Link to="/" className="aura-auth-v2-brand" aria-label="Aura Lips - Trang chủ">
-                    <span className="aura-auth-v2-brand-mark"><i className="bi bi-heart-fill" /></span>
-                    <span>Aura <strong>Lips</strong></span>
+                    <BrandLogo />
                 </Link>
 
                 <header className="aura-auth-v2-heading">
