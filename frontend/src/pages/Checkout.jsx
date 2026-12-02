@@ -2,7 +2,7 @@ import { useContext, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { CartContext } from '../context/CartContext';
+import { CartContext } from '../context/cartContextValue';
 import api from '../services/api.service';
 import { resolveImageUrl } from '../utils/imageUrl';
 import { formatCurrency } from '../utils/formatters';
@@ -15,6 +15,19 @@ const toCheckoutSelection = (item) => ({
     productId: item.product?._id || item.product,
     variantId: item.variant || null,
 });
+
+const getCheckoutIdempotencyKey = (items) => {
+    const signature = JSON.stringify(items.map(getSelectionKey).sort());
+    try {
+        const saved = JSON.parse(sessionStorage.getItem('checkoutRequest') || 'null');
+        if (saved?.signature === signature && saved.key) return saved.key;
+    } catch {
+        // Replace malformed local state with a fresh request key.
+    }
+    const key = crypto.randomUUID();
+    sessionStorage.setItem('checkoutRequest', JSON.stringify({ signature, key }));
+    return key;
+};
 
 const loadCheckoutSelection = (location) => {
     const fromState = location.state?.selectedItems;
@@ -73,6 +86,7 @@ const Checkout = () => {
         setSubmitting(true);
         setMessage('');
         try {
+            const idempotencyKey = getCheckoutIdempotencyKey(items);
             const res = await api.post('/orders', {
                 selectedItems: items.map(toCheckoutSelection),
                 shippingAddress: {
@@ -82,10 +96,11 @@ const Checkout = () => {
                     note: form.note.trim(),
                 },
                 paymentMethod: form.paymentMethod,
-            });
+            }, { headers: { 'Idempotency-Key': idempotencyKey } });
             setOrder(res.data.order);
             if (res.data.user) updateUser(res.data.user);
             sessionStorage.removeItem('checkoutSelection');
+            sessionStorage.removeItem('checkoutRequest');
             await refreshCart();
         } catch (error) {
             setMessage(error.response?.data?.message || 'Không thể đặt hàng. Vui lòng thử lại.');

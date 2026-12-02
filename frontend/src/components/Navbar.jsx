@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { CartContext } from '../context/CartContext';
+import { CartContext } from '../context/cartContextValue';
 import { Navbar as BootstrapNavbar, Nav, Container, Button, Badge } from 'react-bootstrap';
 import BrandLogo from './BrandLogo';
 import api from '../services/api.service';

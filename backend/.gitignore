@@ -4,3 +4,8 @@ node_modules
 .env
 .env.*
 !.env.example
+
+# Local and environment-specific secrets
+.env
+.env.*
+!.env.example

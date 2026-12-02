@@ -3,7 +3,7 @@ import { Card, Button, Badge } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { getProductImageCandidates, FALLBACK_IMG } from '../utils/imageUrl';
 import { formatCurrency } from '../utils/formatters';
-import { CartContext } from '../context/CartContext';
+import { CartContext } from '../context/cartContextValue';
 import { useAuth } from '../hooks/useAuth';
 
 const ProductCard = ({ product, showQuickActions = false }) => {

@@ -25,7 +25,6 @@ const Shop = () => {
     const [loadingMore, setLoadingMore] = useState(false);
     const [page, setPage] = useState(1);
     const [limit] = useState(12);
-    const [total, setTotal] = useState(0);
     const [hasMore, setHasMore] = useState(false);
     const observer = useRef();
 
@@ -35,27 +34,7 @@ const Shop = () => {
             .catch(() => setCategories([]));
     }, []);
 
-    useEffect(() => {
-        const c = searchParams.get('category');
-        const line = searchParams.get('lineSlug');
-        if (c) setCategory(c);
-        if (line) setLineSlug(line);
-        if (searchParams.get('onSale') === 'true') setOnSale(true);
-    }, [searchParams]);
-
-    useEffect(() => {
-        setProducts([]);
-        setPage(1);
-        setTotal(0);
-        setHasMore(false);
-    }, [search, category, lineSlug, minPrice, maxPrice, sort, onSale, inStock, featured]);
-
-    useEffect(() => {
-        const timer = setTimeout(() => fetchProducts(page), 400);
-        return () => clearTimeout(timer);
-    }, [page, search, category, lineSlug, minPrice, maxPrice, sort, onSale, inStock, featured]);
-
-    const fetchProducts = async (currentPage = 1) => {
+    const fetchProducts = useCallback(async (currentPage = 1) => {
         if (currentPage === 1) {
             setLoading(true);
         } else {
@@ -80,7 +59,6 @@ const Shop = () => {
             const responseData = res.data || {};
             const items = responseData.data || [];
             setProducts((prev) => (currentPage === 1 ? items : [...prev, ...items]));
-            setTotal(responseData.total || 0);
             setHasMore(currentPage < (responseData.totalPages || 0));
         } catch {
             setProducts([]);
@@ -92,6 +70,18 @@ const Shop = () => {
                 setLoadingMore(false);
             }
         }
+    }, [search, category, lineSlug, minPrice, maxPrice, sort, onSale, inStock, featured, limit]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => { void fetchProducts(page); }, 400);
+        return () => clearTimeout(timer);
+    }, [fetchProducts, page]);
+
+    const updateFilter = (setter, value) => {
+        setProducts([]);
+        setHasMore(false);
+        setPage(1);
+        setter(value);
     };
 
     const lastProductRef = useCallback(
@@ -115,6 +105,9 @@ const Shop = () => {
     );
 
     const resetFilters = () => {
+        setProducts([]);
+        setHasMore(false);
+        setPage(1);
         setSearch('');
         setCategory('');
         setLineSlug('');
@@ -145,7 +138,7 @@ const Shop = () => {
                             className="aura-form-control"
                             placeholder="Tên son, thương hiệu..."
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(e) => updateFilter(setSearch, e.target.value)}
                         />
                     </Col>
                     <Col lg={2} md={6}>
@@ -153,7 +146,7 @@ const Shop = () => {
                         <Form.Select
                             className="aura-form-control"
                             value={category}
-                            onChange={(e) => setCategory(e.target.value)}
+                            onChange={(e) => updateFilter(setCategory, e.target.value)}
                         >
                             <option value="">Tất cả</option>
                             {categories.map((cat) => (
@@ -169,7 +162,7 @@ const Shop = () => {
                             className="aura-form-control"
                             placeholder="0"
                             value={formatPriceInput(minPrice)}
-                            onChange={(e) => setMinPrice(normalizePriceInput(e.target.value))}
+                            onChange={(e) => updateFilter(setMinPrice, normalizePriceInput(e.target.value))}
                         />
                     </Col>
                     <Col lg={2} md={4}>
@@ -180,7 +173,7 @@ const Shop = () => {
                             className="aura-form-control"
                             placeholder="500.000"
                             value={formatPriceInput(maxPrice)}
-                            onChange={(e) => setMaxPrice(normalizePriceInput(e.target.value))}
+                            onChange={(e) => updateFilter(setMaxPrice, normalizePriceInput(e.target.value))}
                         />
                     </Col>
                     <Col lg={3} md={4}>
@@ -188,7 +181,7 @@ const Shop = () => {
                         <Form.Select
                             className="aura-form-control"
                             value={sort}
-                            onChange={(e) => setSort(e.target.value)}
+                            onChange={(e) => updateFilter(setSort, e.target.value)}
                         >
                             <option value="">Mặc định</option>
                             <option value="newest">Mới nhất</option>
@@ -207,21 +200,21 @@ const Shop = () => {
                             id="onSale"
                             label="Đang giảm giá"
                             checked={onSale}
-                            onChange={(e) => setOnSale(e.target.checked)}
+                            onChange={(e) => updateFilter(setOnSale, e.target.checked)}
                         />
                         <Form.Check
                             type="checkbox"
                             id="inStock"
                             label="Còn hàng"
                             checked={inStock}
-                            onChange={(e) => setInStock(e.target.checked)}
+                            onChange={(e) => updateFilter(setInStock, e.target.checked)}
                         />
                         <Form.Check
                             type="checkbox"
                             id="featured"
                             label="Nổi bật"
                             checked={featured}
-                            onChange={(e) => setFeatured(e.target.checked)}
+                            onChange={(e) => updateFilter(setFeatured, e.target.checked)}
                         />
                     </Col>
                     <Col md={4} className="text-md-end">

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Container, Row, Col, Button, Card, Form } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import { CartContext } from '../context/CartContext';
+import { CartContext } from '../context/cartContextValue';
 import { useAuth } from '../hooks/useAuth';
 import { resolveImageUrl } from '../utils/imageUrl';
 import { formatCurrency } from '../utils/formatters';

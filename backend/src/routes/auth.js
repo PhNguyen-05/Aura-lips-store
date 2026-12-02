@@ -16,6 +16,7 @@ const {
 const authMiddleware = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { authLimiter, strictAuthLimiter } = require('../middleware/rateLimit');
+const { issueCsrfToken } = require('../middleware/csrfProtection');
 const {
     registerRules,
     loginRules,
@@ -28,6 +29,7 @@ const {
 } = require('../validators/authValidators');
 
 router.post('/register', authLimiter, registerRules, validate, register);
+router.get('/csrf', issueCsrfToken);
 router.post('/verify-email', authLimiter, verifyEmailRules, validate, verifyEmail);
 router.post('/resend-otp', authLimiter, resendOtpRules, validate, resendOtp);
 router.post('/login', strictAuthLimiter, loginRules, validate, login);

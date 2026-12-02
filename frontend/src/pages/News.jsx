@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Container, Row, Col, Form, Pagination } from 'react-bootstrap';
 import ArticleCard from '../components/ArticleCard';
 import api from '../services/api.service';
@@ -11,12 +11,7 @@ const News = () => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
 
-    useEffect(() => {
-        const timer = setTimeout(fetchArticles, 300);
-        return () => clearTimeout(timer);
-    }, [search, type, page]);
-
-    const fetchArticles = async () => {
+    const fetchArticles = useCallback(async () => {
         setLoading(true);
         try {
             const params = new URLSearchParams({ page: String(page), limit: '12' });
@@ -30,7 +25,12 @@ const News = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [search, type, page]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => { void fetchArticles(); }, 300);
+        return () => clearTimeout(timer);
+    }, [fetchArticles]);
 
     const firstPage = Math.max(1, Math.min(page - 2, totalPages - 4));
     const visiblePages = Array.from({ length: Math.min(5, totalPages) }, (_, index) => firstPage + index);

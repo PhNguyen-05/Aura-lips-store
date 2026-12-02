@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Row, Col, Button } from 'react-bootstrap';
 import ProductCard from './ProductCard';
 
@@ -7,13 +7,9 @@ const HorizontalProductPager = ({ title, subtitle, products, viewAllLink }) => {
     const pageSize = 5;
     const pages = Math.max(1, Math.ceil(products.length / pageSize));
 
-    useEffect(() => {
-        if (page >= pages) {
-            setPage(0);
-        }
-    }, [page, pages]);
+    const currentPage = Math.min(page, pages - 1);
 
-    const visibleItems = products.slice(page * pageSize, page * pageSize + pageSize);
+    const visibleItems = products.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
 
     return (
         <section className="aura-section">
@@ -45,17 +41,17 @@ const HorizontalProductPager = ({ title, subtitle, products, viewAllLink }) => {
                 <div className="d-flex align-items-center justify-content-center gap-3 mt-4">
                     <Button
                         className="btn-aura-outline"
-                        disabled={page === 0}
+                        disabled={currentPage === 0}
                         onClick={() => setPage((prev) => Math.max(0, prev - 1))}
                     >
                         <i className="bi bi-chevron-left" />
                     </Button>
                     <span className="text-muted">
-                        Trang {page + 1} / {pages}
+                        Trang {currentPage + 1} / {pages}
                     </span>
                     <Button
                         className="btn-aura-outline"
-                        disabled={page === pages - 1}
+                        disabled={currentPage === pages - 1}
                         onClick={() => setPage((prev) => Math.min(pages - 1, prev + 1))}
                     >
                         <i className="bi bi-chevron-right" />

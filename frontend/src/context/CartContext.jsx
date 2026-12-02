@@ -1,52 +1,48 @@
-import { createContext, useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Toast, ToastContainer } from 'react-bootstrap';
 import api from '../services/api.service';
 import { useAuth } from '../hooks/useAuth';
-
-export const CartContext = createContext();
+import { CartContext } from './cartContextValue';
 
 export const CartProvider = ({ children }) => {
     const [cart, setCart] = useState({ items: [] });
+    const [loadedFor, setLoadedFor] = useState(null);
     const [loading, setLoading] = useState(false);
     const [notice, setNotice] = useState({ show: false, message: '', variant: 'success' });
     const { user } = useAuth();
+    const userId = user?.id || null;
 
     const showCartNotice = (message, variant = 'success') => {
         setNotice({ show: true, message, variant });
     };
 
-    // Lấy giỏ hàng khi user đăng nhập
-    useEffect(() => {
-        if (user) {
-            fetchCart();
-        } else {
-            setCart({ items: [] });
-        }
-    }, [user]);
-
-    const fetchCart = async () => {
-        if (!user) {
-            setCart({ items: [] });
-            return;
-        }
+    const fetchCart = useCallback(async () => {
+        if (!userId) return;
         try {
             setLoading(true);
             const res = await api.get('/cart');
             setCart(res.data);
+            setLoadedFor(userId);
         } catch (err) {
             if (err.response?.status !== 401) {
                 console.error(err);
             }
             setCart({ items: [] });
+            setLoadedFor(userId);
         } finally {
             setLoading(false);
         }
-    };
+    }, [userId]);
+
+    useEffect(() => {
+        if (userId) void Promise.resolve().then(fetchCart);
+    }, [userId, fetchCart]);
 
     const addToCart = async (productId, quantity = 1, variantId = null) => {
         try {
             const res = await api.post('/cart/add', { productId, quantity, variantId });
             setCart(res.data);
+            setLoadedFor(userId);
             showCartNotice(
                 quantity > 1
                     ? `Đã thêm ${quantity} sản phẩm vào giỏ hàng.`
@@ -67,6 +63,7 @@ export const CartProvider = ({ children }) => {
                 : `/cart/remove/${productId}`;
             const res = await api.delete(url);
             setCart(res.data);
+            setLoadedFor(userId);
             return true;
         } catch (error) {
             alert(error.response?.data?.message || 'Không thể xóa sản phẩm');
@@ -79,6 +76,7 @@ export const CartProvider = ({ children }) => {
         try {
             const res = await api.put('/cart/update', { productId, quantity, variantId });
             setCart(res.data);
+            setLoadedFor(userId);
             return true;
         } catch (error) {
             alert(error.response?.data?.message || 'Không thể cập nhật số lượng');
@@ -86,12 +84,12 @@ export const CartProvider = ({ children }) => {
         }
     };
 
-    const getTotalItems = () => {
-        return cart.items?.reduce((total, item) => total + item.quantity, 0) || 0;
-    };
+    const visibleCart = loadedFor === userId && userId ? cart : { items: [] };
+
+    const getTotalItems = () => visibleCart.items?.reduce((total, item) => total + item.quantity, 0) || 0;
 
     const getTotalPrice = () => {
-        return cart.items?.reduce((total, item) => {
+        return visibleCart.items?.reduce((total, item) => {
             return total + (item.product?.price || 0) * item.quantity;
         }, 0) || 0;
     };
@@ -99,7 +97,7 @@ export const CartProvider = ({ children }) => {
     return (
         <>
             <CartContext.Provider value={{
-                cart,
+                cart: visibleCart,
                 loading,
                 addToCart,
                 removeFromCart,

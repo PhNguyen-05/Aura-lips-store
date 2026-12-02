@@ -75,6 +75,10 @@ const buildHarness = (initialStock, usersWithCart = 1, addOutOfStockSecondItem =
     });
     Order.findOne = (filter) => ({
         session: async () => {
+            const existing = state.orders.find((order) =>
+                String(order.user) === String(filter.user) && order.idempotencyKey === filter.idempotencyKey
+            );
+            if (existing) return existing;
             const order = state.pendingOrder;
             return order && String(order._id) === String(filter._id) && String(order.user) === String(filter.user) ? order : null;
         },
@@ -125,7 +129,7 @@ const restoreModels = () => {
     Order.prototype.save = originals.orderSave;
 };
 
-const checkout = async (userId) => {
+const checkout = async (userId, idempotencyKey = `00000000-0000-4000-8000-${String(userId).slice(-12)}`) => {
     const response = {
         statusCode: 200,
         status(code) { this.statusCode = code; return this; },
@@ -133,6 +137,7 @@ const checkout = async (userId) => {
     };
     await createOrder({
         user: { id: userId },
+        headers: { 'idempotency-key': idempotencyKey },
         body: { shippingAddress: { fullName: 'Aura Customer', phone: '0900000000', address: '123 Nguyễn Huệ' }, shippingFee: -900000 },
     }, response);
     return response;
@@ -201,11 +206,25 @@ test('checkout waives shipping at the configured threshold despite a client fee'
     assert.equal(state.orders[0].totalAmount, 300000);
 });
 
+test('retrying checkout with the same idempotency key returns the original order', async (t) => {
+    const state = buildHarness(2);
+    t.after(restoreModels);
+    const key = '00000000-0000-4000-8000-000000000123';
+
+    const first = await checkout(USER_IDS[0], key);
+    const retry = await checkout(USER_IDS[0], key);
+
+    assert.equal(first.statusCode, 201);
+    assert.equal(retry.statusCode, 200);
+    assert.equal(state.orders.length, 1);
+    assert.equal(state.product.stock, 1);
+});
+
 test('concurrent checkouts cannot oversell the last unit', async (t) => {
     const state = buildHarness(1, 2);
     t.after(restoreModels);
 
-    const responses = await Promise.all(USER_IDS.map(checkout));
+    const responses = await Promise.all(USER_IDS.map((userId) => checkout(userId)));
 
     assert.equal(responses.filter((response) => response.statusCode === 201).length, 1);
     assert.equal(state.product.stock, 0);

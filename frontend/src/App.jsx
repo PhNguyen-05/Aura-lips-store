@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import api from './services/api.service';
 import { setAuthenticated, setAnonymous } from './store/authSlice';
@@ -8,22 +8,22 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 
-import Home from './pages/Home';
-import Shop from './pages/Shop';
-import ProductDetail from './pages/ProductDetail';
-import News from './pages/News';
-import ArticleDetail from './pages/ArticleDetail';
-import Cart from './pages/Cart';
-import Checkout from './pages/Checkout';
-import Orders from './pages/Orders';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import VerifyEmail from './pages/VerifyEmail';
-import UserProfile from './pages/UserProfile';
-import AdminProfile from './pages/AdminProfile';
-import AdminOrders from './pages/AdminOrders';
+const Home = lazy(() => import('./pages/Home'));
+const Shop = lazy(() => import('./pages/Shop'));
+const ProductDetail = lazy(() => import('./pages/ProductDetail'));
+const News = lazy(() => import('./pages/News'));
+const ArticleDetail = lazy(() => import('./pages/ArticleDetail'));
+const Cart = lazy(() => import('./pages/Cart'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const Orders = lazy(() => import('./pages/Orders'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const UserProfile = lazy(() => import('./pages/UserProfile'));
+const AdminProfile = lazy(() => import('./pages/AdminProfile'));
+const AdminOrders = lazy(() => import('./pages/AdminOrders'));
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
 
@@ -50,9 +50,10 @@ function AppLayout() {
             {!isAuthPage && <Navbar />}
 
             <main className="flex-grow-1">
+                <Suspense fallback={<div className="d-flex min-vh-50 align-items-center justify-content-center" role="status">Đang tải trang…</div>}>
                 <Routes>
                     <Route path="/" element={<Home />} />
-                    <Route path="/shop" element={<Shop />} />
+                    <Route path="/shop" element={<Shop key={location.search} />} />
                     <Route path="/cart" element={<Cart />} />
                     <Route path="/checkout" element={<Checkout />} />
                     <Route path="/orders" element={<Orders />} />
@@ -90,6 +91,7 @@ function AppLayout() {
                         }
                     />
                 </Routes>
+                </Suspense>
             </main>
 
             {!isAuthPage && <Footer />}

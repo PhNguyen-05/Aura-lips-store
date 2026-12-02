@@ -7,7 +7,8 @@
     "test": "node --test",
     "dev": "nodemon ./src/server.js",
     "start": "node ./src/server.js",
-    "seed": "node ./src/seed.js"
+    "seed": "node ./src/seed.js",
+    "migrate:cart-index": "node ./scripts/migrateCartUniqueUsers.js"
   },
   "keywords": [
     "nodejs",

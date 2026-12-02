@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Badge, Button, Card, Col, Container, Form, Modal, Pagination, Row, Spinner } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -57,7 +57,7 @@ const Orders = () => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
 
-    const fetchOrders = async () => {
+    const fetchOrders = useCallback(async () => {
         try {
             setLoading(true);
             const res = await api.get('/orders/my-orders', { params: { page, limit: 20 } });
@@ -70,15 +70,11 @@ const Orders = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [page]);
 
     useEffect(() => {
-        if (user) {
-            fetchOrders();
-        } else {
-            setLoading(false);
-        }
-    }, [user, page]);
+        if (user) void Promise.resolve().then(fetchOrders);
+    }, [user, fetchOrders]);
 
     const selectedMeta = useMemo(() => {
         if (!selectedOrder) return null;
@@ -96,7 +92,7 @@ const Orders = () => {
             await api.patch(`/orders/${selectedOrder._id}/cancel`, { reason: cancelReason.trim() });
             setSelectedOrder(null);
             setCancelReason('');
-            await fetchOrders();
+        await fetchOrders();
         } catch (error) {
             setMessage(error.response?.data?.message || 'Không thể hủy đơn hàng.');
         } finally {

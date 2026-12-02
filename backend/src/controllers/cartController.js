@@ -2,6 +2,14 @@ const Cart = require('../models/Cart');
 const Product = require('../models/Product');
 const { respondWithInternalError } = require('../middleware/errorHandler');
 
+const sameVariant = (item, variantId) => (item.variant?.toString() || null) === (variantId || null);
+
+const getAvailableStock = (product, variantId) => {
+    if (!variantId) return product.stock;
+    const variant = product.variants?.find((entry) => entry._id.toString() === variantId);
+    return variant ? variant.stock : null;
+};
+
 const getCart = async (req, res) => {
     try {
         let cart = await Cart.findOne({ user: req.user.id }).populate('items.product');
@@ -21,14 +29,8 @@ const addToCart = async (req, res) => {
             return res.status(404).json({ message: 'Sản phẩm không tồn tại' });
         }
 
-        // Check stock - from variant if provided, else from product
-        let availableStock = product.stock;
-        if (variantId && product.variants && product.variants.length > 0) {
-            const variant = product.variants.find(v => v._id.toString() === variantId);
-            if (variant) {
-                availableStock = variant.stock;
-            }
-        }
+        const availableStock = getAvailableStock(product, variantId);
+        if (availableStock === null) return res.status(400).json({ message: 'Biến thể sản phẩm không tồn tại.' });
 
         if (availableStock <= 0) {
             return res.status(400).json({ message: 'Sản phẩm đã hết hàng' });
@@ -41,9 +43,8 @@ const addToCart = async (req, res) => {
         }
 
         // Find item by product AND variant
-        const itemIndex = cart.items.findIndex(
-            (item) => item.product.toString() === productId && 
-                      (!variantId || item.variant?.toString() === variantId)
+        const itemIndex = cart.items.findIndex((item) =>
+            item.product.toString() === productId && sameVariant(item, variantId)
         );
 
         const currentQty = itemIndex > -1 ? cart.items[itemIndex].quantity : 0;
@@ -65,6 +66,10 @@ const addToCart = async (req, res) => {
         const updated = await Cart.findOne({ user: req.user.id }).populate('items.product');
         res.json(updated);
     } catch (error) {
+        if (error.code === 11000 && !req.cartUniqueRetry) {
+            req.cartUniqueRetry = true;
+            return addToCart(req, res);
+        }
         return respondWithInternalError(res, error);
     }
 };
@@ -87,22 +92,16 @@ const updateCartItem = async (req, res) => {
         }
 
         // Find item by product AND variant
-        const itemIndex = cart.items.findIndex(
-            (item) => item.product.toString() === productId && 
-                      (!variantId || item.variant?.toString() === variantId)
+        const itemIndex = cart.items.findIndex((item) =>
+            item.product.toString() === productId && sameVariant(item, variantId)
         );
         if (itemIndex === -1) {
             return res.status(404).json({ message: 'Sản phẩm không có trong giỏ hàng' });
         }
 
         // Get available stock from variant or product
-        let availableStock = product.stock;
-        if (variantId && product.variants && product.variants.length > 0) {
-            const variant = product.variants.find(v => v._id.toString() === variantId);
-            if (variant) {
-                availableStock = variant.stock;
-            }
-        }
+        const availableStock = getAvailableStock(product, variantId);
+        if (availableStock === null) return res.status(400).json({ message: 'Biến thể sản phẩm không tồn tại.' });
 
         if (quantity <= 0) {
             cart.items.splice(itemIndex, 1);
@@ -144,4 +143,4 @@ const removeFromCart = async (req, res) => {
     }
 };
 
-module.exports = { getCart, addToCart, updateCartItem, removeFromCart };
+module.exports = { getCart, addToCart, updateCartItem, removeFromCart, sameVariant };

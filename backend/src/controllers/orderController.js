@@ -104,6 +104,11 @@ const restockOrder = async (order, session) => {
 
 const createOrder = async (req, res) => {
     const { shippingAddress, paymentMethod = 'COD', selectedItems = [] } = req.body || {};
+    const idempotencyKey = req.get?.('Idempotency-Key') || req.headers?.['idempotency-key'];
+
+    if (typeof idempotencyKey !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return res.status(400).json({ message: 'Thiếu hoặc sai mã yêu cầu đặt hàng.' });
+    }
 
     if (
         typeof shippingAddress?.fullName !== 'string' || !shippingAddress.fullName.trim() ||
@@ -136,6 +141,12 @@ const createOrder = async (req, res) => {
         let result;
 
         await session.withTransaction(async () => {
+            const existingOrder = await Order.findOne({ user: req.user.id, idempotencyKey }).session(session);
+            if (existingOrder) {
+                result = { order: existingOrder.toObject(), user: undefined, replayed: true };
+                return;
+            }
+
             const cart = await Cart.findOne({ user: req.user.id })
                 .populate('items.product')
                 .session(session);
@@ -214,6 +225,7 @@ const createOrder = async (req, res) => {
 
             const order = new Order({
                 user: req.user.id,
+                idempotencyKey,
                 items: orderItems,
                 shippingFee,
                 totalAmount: totalAmount + Number(shippingFee || 0),
@@ -256,8 +268,17 @@ const createOrder = async (req, res) => {
             readPreference: 'primary',
         });
 
-        res.status(201).json({ message: 'Đặt hàng thành công', ...result });
+        res.status(result.replayed ? 200 : 201).json({
+            message: result.replayed ? 'Đơn hàng đã được tạo từ yêu cầu trước đó.' : 'Đặt hàng thành công',
+            ...result,
+        });
     } catch (error) {
+        if (error.code === 11000 && idempotencyKey) {
+            const existingOrder = await Order.findOne({ user: req.user.id, idempotencyKey });
+            if (existingOrder) {
+                return res.status(200).json({ message: 'Đơn hàng đã được tạo từ yêu cầu trước đó.', order: existingOrder });
+            }
+        }
         if (error.statusCode) return res.status(error.statusCode).json({ message: error.message });
         return respondWithInternalError(res, error);
     } finally {

@@ -4,8 +4,8 @@ const { validationResult } = require('express-validator');
 const { addToCartRules } = require('../src/validators/cartValidators');
 const { createOrderRules } = require('../src/validators/orderValidators');
 
-const runRules = async (rules, { body = {}, params = {}, query = {} } = {}) => {
-    const req = { body, params, query };
+const runRules = async (rules, { body = {}, params = {}, query = {}, headers = {} } = {}) => {
+    const req = { body, params, query, headers };
     for (const rule of rules) await rule.run(req);
     return validationResult(req).array();
 };
@@ -36,6 +36,7 @@ test('checkout validator rejects incomplete addresses and oversized item lists',
 
 test('checkout validator allows ordering the full cart without selectedItems', async () => {
     const errors = await runRules(createOrderRules, {
+        headers: { 'idempotency-key': '00000000-0000-4000-8000-000000000123' },
         body: { shippingAddress: { fullName: 'Aura Customer', phone: '0900000000', address: '123 Nguyễn Huệ' } },
     });
     assert.equal(errors.length, 0);

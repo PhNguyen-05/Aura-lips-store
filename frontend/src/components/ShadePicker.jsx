@@ -1,12 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { resolveImageUrl, FALLBACK_IMG } from '../utils/imageUrl';
 
 const ShadeThumb = ({ src, alt }) => {
     const [imgSrc, setImgSrc] = useState(() => resolveImageUrl(src));
-
-    useEffect(() => {
-        setImgSrc(resolveImageUrl(src));
-    }, [src]);
 
     const handleError = () => {
         if (imgSrc.endsWith('.jpg')) {
@@ -28,7 +24,7 @@ const ShadeThumb = ({ src, alt }) => {
     );
 };
 
-const ShadePicker = ({ items, selectedId, onSelect, loadingKey }) => {
+const ShadePicker = ({ items, selectedId, onSelect }) => {
     if (!items?.length) return null;
 
 
@@ -53,7 +49,7 @@ const ShadePicker = ({ items, selectedId, onSelect, loadingKey }) => {
                             title={item.name || item.label}
                         >
                             <div className="aura-shade-item-visual">
-                                <ShadeThumb src={item.image} alt={item.label} />
+                            <ShadeThumb key={item.image} src={item.image} alt={item.label} />
                             </div>
                             <span className="aura-shade-item-copy">
                                 <span className="aura-shade-item-name">

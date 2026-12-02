@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const orderSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    idempotencyKey: { type: String },
     items: [{
         product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
         sku: String,
@@ -50,6 +51,11 @@ const orderSchema = new mongoose.Schema({
     cancelRequestedAt: Date,
     cancelRequestReason: String
 }, { timestamps: true });
+
+orderSchema.index(
+    { user: 1, idempotencyKey: 1 },
+    { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
 
 orderSchema.pre('save', function(next) {
     if (this.isNew) {

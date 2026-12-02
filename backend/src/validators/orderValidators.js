@@ -1,6 +1,7 @@
-const { body } = require('express-validator');
+const { body, header } = require('express-validator');
 
 const createOrderRules = [
+    header('Idempotency-Key').isUUID().withMessage('Mã yêu cầu đặt hàng không hợp lệ.'),
     body('shippingAddress').isObject().withMessage('Thông tin giao hàng không hợp lệ.'),
     body('shippingAddress.fullName').isString().trim().notEmpty().isLength({ max: 120 }).withMessage('Họ tên người nhận không hợp lệ.'),
     body('shippingAddress.phone').isString().trim().notEmpty().isLength({ max: 30 }).withMessage('Số điện thoại không hợp lệ.'),

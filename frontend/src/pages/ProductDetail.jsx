@@ -11,7 +11,7 @@ import api from '../services/api.service';
 import ProductCard from '../components/ProductCard';
 import ShadePicker from '../components/ShadePicker';
 import { useAuth } from '../hooks/useAuth';
-import { CartContext } from '../context/CartContext';
+import { CartContext } from '../context/cartContextValue';
 import { resolveImageList } from '../utils/imageUrl';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 
@@ -104,7 +104,6 @@ const ProductDetail = () => {
     const [similar, setSimilar] = useState([]);
     const [quantity, setQuantity] = useState(1);
     const [loading, setLoading] = useState(false);
-    const [actionLoadingKey, setActionLoadingKey] = useState(null);
     const [thumbsSwiper, setThumbsSwiper] = useState(null);
     const [selectedVariantId, setSelectedVariantId] = useState(null);
     const [loadError, setLoadError] = useState('');
@@ -264,10 +263,8 @@ const ProductDetail = () => {
 
         const orderQuantity = Math.min(quantity, item.stock);
         setLoading(true);
-        setActionLoadingKey(item.id);
         const success = await addToCart(item.productId, orderQuantity, item.variantId || null);
         setLoading(false);
-        setActionLoadingKey(null);
 
         if (success && buyNow) {
             const checkoutSelection = [{ productId: item.productId, variantId: item.variantId || null }];
@@ -432,7 +429,6 @@ const ProductDetail = () => {
                                         onSelect={handlePickerSelect}
                                         onAddToCart={(item) => handleCartAction(item, false)}
                                         onBuyNow={(item) => handleCartAction(item, true)}
-                                        loadingKey={actionLoadingKey}
                                     />
                                 </div>
                             </div>
