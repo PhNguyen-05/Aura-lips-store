@@ -75,6 +75,11 @@ const getProducts = async (req, res) => {
         }
         if (onSale === 'true') {
             filter.originalPrice = { $exists: true, $gt: 0 };
+            filter.$and = [
+                ...(filter.$and || []),
+                { stock: { $gt: 0 } },
+                { $or: [{ stock: { $gte: 60 } }, { sold: { $lte: 100 } }] },
+            ];
         }
         if (inStock === 'true') {
             filter.stock = { $gt: 0 };

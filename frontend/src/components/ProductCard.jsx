@@ -16,6 +16,10 @@ const ProductCard = ({ product, showQuickActions = false }) => {
     const [adding, setAdding] = useState(false);
 
     const attempt = imageState.key === imageKey ? imageState.attempt : 0;
+    const isSaleEligible = product.stock > 0 && (product.stock >= 60 || (product.sold || 0) <= 100);
+    const discountPercent = isSaleEligible && product.originalPrice > product.price
+        ? Math.round((1 - product.price / product.originalPrice) * 100)
+        : 0;
 
     const imgSrc =
         attempt >= candidates.length ? FALLBACK_IMG : candidates[attempt];
@@ -61,12 +65,13 @@ const ProductCard = ({ product, showQuickActions = false }) => {
                         loading="lazy"
                     />
                 </Link>
-                {product.originalPrice && (
+                {discountPercent > 0 && (
                     <Badge
-                        className="position-absolute top-0 start-0 m-3 rounded-pill px-3"
-                        style={{ background: 'var(--gradient-btn)' }}
+                        className="product-sale-badge position-absolute top-0 start-0 m-3"
+                        aria-label={`Sale giảm ${discountPercent}%`}
                     >
-                        SALE
+                        <span>SALE</span>
+                        <strong>-{discountPercent}%</strong>
                     </Badge>
                 )}
                 {product.isFeatured && (
@@ -96,7 +101,7 @@ const ProductCard = ({ product, showQuickActions = false }) => {
                         <span className="fw-bold text-aura" style={{ fontSize: '1.1rem' }}>
                             {formatCurrency(product.price)}
                         </span>
-                        {product.originalPrice && (
+                        {discountPercent > 0 && (
                             <small className="text-decoration-line-through text-muted">
                                 {formatCurrency(product.originalPrice)}
                             </small>

@@ -23,7 +23,7 @@ const Home = () => {
                 api.get('/promotions'),
                 api.get('/categories'),
                 api.get('/products?onSale=true&limit=4'),
-                api.get('/products/top-selling?limit=4'),
+                api.get('/products?featured=true&sort=sold&limit=4'),
                 api.get('/products?sort=newest&limit=4'),
             ]);
             if (!active) return;
@@ -121,7 +121,7 @@ const Home = () => {
                     <Container>
                         <div className="aura-home-section-heading">
                             <div><span className="aura-home-section-kicker">Được yêu thích</span><h2>Sản phẩm bán chạy</h2><p>Những lựa chọn được khách hàng Aura Lips yêu thích nhất.</p></div>
-                            <Link to="/shop?sort=sold" className="aura-home-text-link">Xem tất cả <i className="bi bi-arrow-right" /></Link>
+                            <Link to="/shop?featured=true&sort=sold" className="aura-home-text-link">Xem tất cả sản phẩm hot <i className="bi bi-arrow-right" /></Link>
                         </div>
                         {renderProducts(bestSellers)}
                     </Container>

@@ -10,6 +10,10 @@ const THIRTY_MINUTES = 30 * 60 * 1000;
 const USER_CANCEL_WINDOW_MS = THIRTY_MINUTES;
 const FREE_SHIPPING_THRESHOLD = 300000;
 const STANDARD_SHIPPING_FEE = 25000;
+const WELCOME_CODE = 'AURA10';
+const WELCOME_DISCOUNT_RATE = 0.10;
+const WELCOME_DISCOUNT_CAP = 50000;
+const WELCOME_MINIMUM = 200000;
 const PAYMENT_METHODS = ['COD', 'E_WALLET', 'BANK_TRANSFER'];
 const ORDER_STATUSES = ['pending', 'confirmed', 'preparing', 'shipping', 'delivered', 'cancelled', 'cancellation_requested'];
 const PAYMENT_STATUSES = ['unpaid', 'pending', 'paid', 'failed', 'refunded'];
@@ -103,7 +107,7 @@ const restockOrder = async (order, session) => {
 };
 
 const createOrder = async (req, res) => {
-    const { shippingAddress, paymentMethod = 'COD', selectedItems = [] } = req.body || {};
+    const { shippingAddress, paymentMethod = 'COD', selectedItems = [], discountCode = '' } = req.body || {};
     const idempotencyKey = req.get?.('Idempotency-Key') || req.headers?.['idempotency-key'];
 
     if (typeof idempotencyKey !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
@@ -219,6 +223,20 @@ const createOrder = async (req, res) => {
                 });
             }
 
+            let discountAmount = 0;
+            const normalizedDiscountCode = typeof discountCode === 'string' ? discountCode.trim().toUpperCase() : '';
+            if (normalizedDiscountCode) {
+                if (normalizedDiscountCode !== WELCOME_CODE) {
+                    throw new OrderFlowError('Mã giảm giá không hợp lệ.');
+                }
+                if (totalAmount < WELCOME_MINIMUM) {
+                    throw new OrderFlowError(`Mã AURA10 áp dụng cho đơn từ ${WELCOME_MINIMUM.toLocaleString('vi-VN')}đ.`);
+                }
+                const previousOrder = await Order.exists({ user: req.user.id, status: { $ne: 'cancelled' } }).session(session);
+                if (previousOrder) throw new OrderFlowError('Mã AURA10 chỉ áp dụng cho đơn hàng đầu tiên.');
+                discountAmount = Math.min(Math.round(totalAmount * WELCOME_DISCOUNT_RATE), WELCOME_DISCOUNT_CAP);
+            }
+
             const shippingFee = totalAmount >= FREE_SHIPPING_THRESHOLD
                 ? 0
                 : STANDARD_SHIPPING_FEE;
@@ -228,7 +246,9 @@ const createOrder = async (req, res) => {
                 idempotencyKey,
                 items: orderItems,
                 shippingFee,
-                totalAmount: totalAmount + Number(shippingFee || 0),
+                discountCode: normalizedDiscountCode,
+                discountAmount,
+                totalAmount: totalAmount - discountAmount + Number(shippingFee || 0),
                 shippingAddress: {
                     fullName: shippingAddress.fullName.trim(),
                     phone: shippingAddress.phone.trim(),

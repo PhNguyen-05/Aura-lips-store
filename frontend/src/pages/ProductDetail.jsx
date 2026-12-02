@@ -294,7 +294,8 @@ const ProductDetail = () => {
     }
 
     const showShadePicker = pickerItems.length > 1;
-    const discountPercent = activeProduct.originalPrice
+    const isSaleEligible = activeProduct.stock > 0 && (activeProduct.stock >= 60 || (activeProduct.sold || 0) <= 100);
+    const discountPercent = isSaleEligible && activeProduct.originalPrice > activeProduct.price
         ? Math.round(100 - ((activeProduct.price || 0) / activeProduct.originalPrice) * 100)
         : 0;
 
@@ -392,7 +393,7 @@ const ProductDetail = () => {
 
                         <div className="product-price-panel">
                             <span className="product-price">{formatCurrency(activeProduct.price)}</span>
-                            {activeProduct.originalPrice && (
+                            {discountPercent > 0 && (
                                 <>
                                     <span className="product-original-price">
                                         {formatCurrency(activeProduct.originalPrice)}

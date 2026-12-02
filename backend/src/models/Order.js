@@ -17,6 +17,8 @@ const orderSchema = new mongoose.Schema({
         variant: { type: mongoose.Schema.Types.ObjectId }
     }],
     shippingFee: { type: Number, default: 0 },
+    discountCode: { type: String, default: '' },
+    discountAmount: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
     shippingAddress: {
         fullName: String,

@@ -1128,6 +1128,45 @@ h1, h2, h3, h4, .font-display {
   transform: scale(1.06);
 }
 
+.product-sale-badge {
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  width: 72px;
+  height: 72px;
+  padding: 0.45rem !important;
+  color: #fff !important;
+  background: linear-gradient(145deg, #ff644f 0%, #ed174c 58%, #bb063d 100%) !important;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50% !important;
+  box-shadow: 0 5px 16px rgba(183, 15, 58, 0.42), 0 0 0 3px rgba(237, 23, 76, 0.16);
+  line-height: 1;
+  text-align: center;
+  transform: rotate(-9deg);
+  animation: sale-badge-pop 2.4s ease-in-out infinite;
+}
+
+.product-sale-badge span {
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+}
+
+.product-sale-badge strong {
+  margin-top: 0.16rem;
+  font-size: 1.12rem;
+  font-weight: 900;
+}
+
+@keyframes sale-badge-pop {
+  0%, 100% { transform: rotate(-9deg) scale(1); }
+  50% { transform: rotate(-9deg) scale(1.07); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-sale-badge { animation: none; }
+}
+
 /* Member welcome on home */
 .aura-member-banner {
   margin-bottom: 1rem;

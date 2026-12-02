@@ -67,6 +67,9 @@ const expandLineProduct = (line, categoryId) => {
             images: [image],
             stock: Math.max(0, (line.stock || 0) - stockOffset),
             sold: (line.sold || 0) + index * 3,
+            originalPrice: line.originalPrice && (line.stock || 0) - stockOffset > 0 && (
+                (line.stock || 0) - stockOffset >= 60 || (line.sold || 0) + index * 3 <= 100
+            ) ? line.originalPrice : undefined,
             colors: shadeMeta.swatch ? [shadeMeta.swatch] : line.colors || ['#E891A8'],
             category: categoryId,
         };
@@ -235,6 +238,7 @@ const PRODUCT_TEMPLATES = [
         name: 'Merzy Cyber Mellow Tint',
         description: '',
         price: 189000,
+        originalPrice: 215000,
         images: img('merzy/Cyber Mellow Tint', ['1.png', '2.png', '3.png', '4.png', '5.png']),
         shades: shades([['01', 'HIDDEN SECTION', '#98584f'], ['02', 'METALLIC MAUVE', '#a75c70'], ['03', 'TEMPTING RED', '#ad2f36'], ['04', 'NARATIVE ROSE', '#b65f70'], ['05', 'BRICK EMOTION', '#9d4437']]),
         stock: 37,
@@ -366,9 +370,14 @@ const seed = async () => {
 
     if (isInsertOnly) {
         for (const product of products) {
+            const insertFields = { ...product };
+            delete insertFields.originalPrice;
+            const productUpdate = { $setOnInsert: insertFields };
+            if (product.originalPrice) productUpdate.$set = { originalPrice: product.originalPrice };
+            else productUpdate.$unset = { originalPrice: 1 };
             await Product.findOneAndUpdate(
                 { sku: product.sku },
-                { $setOnInsert: product },
+                productUpdate,
                 { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
             );
         }
@@ -378,10 +387,10 @@ const seed = async () => {
 
     const promotions = [
         {
-            title: 'Sale BBIA & Merzy',
-            description: 'Giảm giá các dòng son Merzy trong tuần này',
+            title: 'Sale son Merzy',
+            description: 'Giảm đến 18% cho các dòng son Merzy',
             image: '/merzy/bia2.jpg',
-            discountText: '-30%',
+            discountText: '-18%',
             link: '/shop?category=' + catBySlug.merzy._id,
             order: 1,
         },

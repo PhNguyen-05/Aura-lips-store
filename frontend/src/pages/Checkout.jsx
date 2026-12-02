@@ -57,6 +57,7 @@ const Checkout = () => {
     });
     const [submitting, setSubmitting] = useState(false);
     const [message, setMessage] = useState('');
+    const [discountCode, setDiscountCode] = useState('');
     const [order, setOrder] = useState(null);
 
     const allItems = useMemo(() => cart.items || [], [cart.items]);
@@ -67,7 +68,10 @@ const Checkout = () => {
     }, [allItems, selectionKeys]);
     const subtotal = items.reduce((sum, item) => sum + (item.product?.price || 0) * item.quantity, 0);
     const shippingFee = subtotal >= 300000 || subtotal === 0 ? 0 : 25000;
-    const grandTotal = subtotal + shippingFee;
+    const estimatedDiscount = discountCode.trim().toUpperCase() === 'AURA10' && subtotal >= 200000
+        ? Math.min(Math.round(subtotal * 0.1), 50000)
+        : 0;
+    const grandTotal = subtotal - estimatedDiscount + shippingFee;
 
     const canSubmit = useMemo(
         () => form.fullName.trim() && form.phone.trim() && form.address.trim() && items.length > 0,
@@ -89,6 +93,7 @@ const Checkout = () => {
             const idempotencyKey = getCheckoutIdempotencyKey(items);
             const res = await api.post('/orders', {
                 selectedItems: items.map(toCheckoutSelection),
+                discountCode,
                 shippingAddress: {
                     fullName: form.fullName.trim(),
                     phone: form.phone.trim(),
@@ -283,14 +288,26 @@ const Checkout = () => {
                                 </div>
 
                                 <hr />
+                                <Form.Label htmlFor="discountCode" className="fw-semibold">Mã giảm giá</Form.Label>
+                                <Form.Control
+                                    id="discountCode"
+                                    className="aura-form-control mb-2"
+                                    value={discountCode}
+                                    onChange={(event) => setDiscountCode(event.target.value)}
+                                    placeholder="Nhập AURA10"
+                                    autoComplete="off"
+                                />
+                                <small className="text-muted d-block mb-3">Mã AURA10 dành cho khách hàng mới: giảm 10%, tối đa 50.000đ, áp dụng cho đơn đầu tiên từ 200.000đ.</small>
                                 <div className="d-flex justify-content-between mb-2">
                                     <span>Tạm tính</span>
                                     <strong>{formatCurrency(subtotal)}</strong>
                                 </div>
+                                {estimatedDiscount > 0 && <div className="d-flex justify-content-between mb-2 text-success"><span>Giảm AURA10</span><strong>-{formatCurrency(estimatedDiscount)}</strong></div>}
                                 <div className="d-flex justify-content-between mb-3">
                                     <span>Phí vận chuyển</span>
                                     <strong>{shippingFee ? formatCurrency(shippingFee) : 'Miễn phí'}</strong>
                                 </div>
+                                <small className="text-muted d-block mb-3">Phí giao hàng 25.000đ; miễn phí vận chuyển khi tạm tính sản phẩm từ 300.000đ.</small>
                                 <div className="d-flex justify-content-between fs-5 mb-4">
                                     <strong>Tổng cộng</strong>
                                     <strong className="text-aura">{formatCurrency(grandTotal)}</strong>
