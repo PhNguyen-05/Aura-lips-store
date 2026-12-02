@@ -387,11 +387,8 @@ const ProductDetail = () => {
                         </div>
 
                         <div className="product-meta-row">
-                            <span className="rating-score">5.0</span>
-                            <span className="rating-stars">★★★★★</span>
+                            <span className="text-muted">Chưa có đánh giá</span>
                             <span className="meta-divider" />
-                            <span className="rating-score">{Math.max(1, Math.round((activeProduct.views || 8) / 8))}</span>
-                            <span className="text-muted">Đánh giá</span>
                             <span className="meta-spacer" />
                             <span className="product-report-btn">Chính hãng</span>
                         </div>
@@ -420,7 +417,7 @@ const ProductDetail = () => {
                                 <div className="detail-option-label">Cam kết</div>
                                 <div className="detail-option-content">
                                     <i className="bi bi-shield-check me-2 text-aura" />
-                                    Sản phẩm chính hãng, đổi trả trong 15 ngày nếu còn nguyên tem
+                                    Sản phẩm chính hãng, hỗ trợ đổi trả trong 15 ngày nếu còn nguyên tem
                                 </div>
                             </div>
                         </div>

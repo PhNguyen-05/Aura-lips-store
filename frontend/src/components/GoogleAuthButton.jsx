@@ -23,7 +23,7 @@ const GoogleAuthButton = ({ label = 'Tiếp tục với Google' }) => {
                     setLoading(true);
                     try {
                         const { data } = await api.post('/auth/google', { credential });
-                        login(data.user, data.token);
+                        login(data.user);
                         navigate(data.redirectUrl || '/', { replace: true });
                     } catch (e) {
                         setError(e.response?.data?.message || 'Không thể đăng nhập bằng Google.');

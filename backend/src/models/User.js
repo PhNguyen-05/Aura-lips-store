@@ -15,8 +15,11 @@ const userSchema = new mongoose.Schema({
     isVerified: { type: Boolean, default: false },
     otp: String,
     otpExpires: Date,
+    otpAttempts: { type: Number, default: 0 },
     resetPasswordToken: String,
-    resetPasswordExpires: Date
+    resetPasswordExpires: Date,
+    resetPasswordAttempts: { type: Number, default: 0 },
+    authVersion: { type: Number, default: 0 },
 }, { timestamps: true });
 
 userSchema.pre('save', async function(next) {

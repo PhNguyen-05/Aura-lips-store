@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Button, Card, Col, Container, Form, Modal, Row, Spinner } from 'react-bootstrap';
+import { Alert, Badge, Button, Card, Col, Container, Form, Modal, Pagination, Row, Spinner } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import api from '../services/api.service';
@@ -54,12 +54,17 @@ const Orders = () => {
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [cancelReason, setCancelReason] = useState('');
     const [cancelling, setCancelling] = useState(false);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
 
     const fetchOrders = async () => {
         try {
             setLoading(true);
-            const res = await api.get('/orders/my-orders');
-            setOrders(res.data || []);
+            const res = await api.get('/orders/my-orders', { params: { page, limit: 20 } });
+            const nextOrders = res.data || [];
+            setOrders(nextOrders);
+            setTotalPages(Number(res.headers['x-total-pages']) || 1);
+            if (!nextOrders.length && page > 1) setPage((current) => current - 1);
         } catch (error) {
             setMessage(error.response?.data?.message || 'Không thể tải lịch sử đơn hàng.');
         } finally {
@@ -73,7 +78,7 @@ const Orders = () => {
         } else {
             setLoading(false);
         }
-    }, [user]);
+    }, [user, page]);
 
     const selectedMeta = useMemo(() => {
         if (!selectedOrder) return null;
@@ -237,6 +242,14 @@ const Orders = () => {
                         );
                     })}
                 </div>
+            )}
+
+            {totalPages > 1 && (
+                <Pagination className="justify-content-center mt-4">
+                    <Pagination.Prev disabled={page <= 1} onClick={() => setPage((current) => current - 1)} />
+                    <Pagination.Item active>{page} / {totalPages}</Pagination.Item>
+                    <Pagination.Next disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)} />
+                </Pagination>
             )}
 
             <Modal show={!!selectedOrder} onHide={() => setSelectedOrder(null)} centered>

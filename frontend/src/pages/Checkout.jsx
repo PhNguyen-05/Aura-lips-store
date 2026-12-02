@@ -82,7 +82,6 @@ const Checkout = () => {
                     note: form.note.trim(),
                 },
                 paymentMethod: form.paymentMethod,
-                shippingFee,
             });
             setOrder(res.data.order);
             if (res.data.user) updateUser(res.data.user);

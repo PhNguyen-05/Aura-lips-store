@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Container, Row, Col, Form } from 'react-bootstrap';
+import { Container, Row, Col, Form, Pagination } from 'react-bootstrap';
 import ArticleCard from '../components/ArticleCard';
 import api from '../services/api.service';
 
@@ -8,26 +8,32 @@ const News = () => {
     const [search, setSearch] = useState('');
     const [type, setType] = useState('');
     const [loading, setLoading] = useState(false);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
 
     useEffect(() => {
         const timer = setTimeout(fetchArticles, 300);
         return () => clearTimeout(timer);
-    }, [search, type]);
+    }, [search, type, page]);
 
     const fetchArticles = async () => {
         setLoading(true);
         try {
-            const params = new URLSearchParams();
+            const params = new URLSearchParams({ page: String(page), limit: '12' });
             if (search) params.append('search', search);
             if (type) params.append('type', type);
             const res = await api.get(`/articles?${params.toString()}`);
             setArticles(res.data);
+            setTotalPages(Number(res.headers['x-total-pages']) || 1);
         } catch {
             setArticles([]);
         } finally {
             setLoading(false);
         }
     };
+
+    const firstPage = Math.max(1, Math.min(page - 2, totalPages - 4));
+    const visiblePages = Array.from({ length: Math.min(5, totalPages) }, (_, index) => firstPage + index);
 
     return (
         <Container className="py-5">
@@ -45,14 +51,14 @@ const News = () => {
                         className="aura-form-control"
                         placeholder="Tìm kiếm bài viết..."
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                     />
                 </Col>
                 <Col md={4}>
                     <Form.Select
                         className="aura-form-control"
                         value={type}
-                        onChange={(e) => setType(e.target.value)}
+                        onChange={(e) => { setType(e.target.value); setPage(1); }}
                     >
                         <option value="">Tất cả loại</option>
                         <option value="news">Tin tức</option>
@@ -73,6 +79,17 @@ const News = () => {
                         </Col>
                     ))}
                 </Row>
+            )}
+            {totalPages > 1 && (
+                <Pagination className="justify-content-center mt-4">
+                    <Pagination.Prev disabled={page <= 1} onClick={() => setPage((current) => current - 1)} />
+                    {visiblePages.map((pageNumber) => (
+                        <Pagination.Item key={pageNumber} active={pageNumber === page} onClick={() => setPage(pageNumber)}>
+                            {pageNumber}
+                        </Pagination.Item>
+                    ))}
+                    <Pagination.Next disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)} />
+                </Pagination>
             )}
         </Container>
     );

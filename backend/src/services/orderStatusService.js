@@ -44,7 +44,8 @@ const startOrderAutoConfirmJob = () => {
                 console.log(`[Aura Lips] Auto-confirmed ${changed} pending order(s).`);
             }
         } catch (error) {
-            console.error('[Aura Lips] Auto-confirm orders failed:', error.message);
+            const errorType = /^[A-Za-z][A-Za-z0-9]*$/.test(error?.name || '') ? error.name : 'Error';
+            console.error(`[Aura Lips] Auto-confirm orders failed (${errorType}).`);
         } finally {
             running = false;
         }

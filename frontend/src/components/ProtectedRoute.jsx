@@ -3,9 +3,9 @@ import { Spinner } from 'react-bootstrap';
 import { useAuth } from '../hooks/useAuth';
 
 const ProtectedRoute = ({ children, adminOnly = false }) => {
-    const { user, token, isAdmin } = useAuth();
+    const { user, isAdmin, isChecking } = useAuth();
 
-    if (token && !user) {
+    if (isChecking) {
         return (
             <div className="aura-profile-page text-center py-5">
                 <Spinner animation="border" style={{ color: 'var(--rose-deep)' }} />
@@ -14,7 +14,7 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
         );
     }
 
-    if (!user || !token) {
+    if (!user) {
         return <Navigate to="/login" replace state={{ from: adminOnly ? '/admin/profile' : '/user/profile' }} />;
     }
 

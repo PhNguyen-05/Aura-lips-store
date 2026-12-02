@@ -1,14 +1,14 @@
 import { useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { setCredentials, updateUser as updateUserAction, logout as logoutAction } from '../store/authSlice';
+import { setAuthenticated, updateUser as updateUserAction, logout as logoutAction } from '../store/authSlice';
 
 export const useAuth = () => {
     const dispatch = useDispatch();
     const user = useSelector((state) => state.auth.user);
-    const token = useSelector((state) => state.auth.token);
+    const status = useSelector((state) => state.auth.status);
 
     const login = useCallback(
-        (userData, authToken) => dispatch(setCredentials({ user: userData, token: authToken })),
+        (userData) => dispatch(setAuthenticated(userData)),
         [dispatch]
     );
 
@@ -21,11 +21,11 @@ export const useAuth = () => {
 
     return {
         user,
-        token,
+        isChecking: status === 'checking',
         login,
         logout,
         updateUser,
         isAdmin: user?.role === 'admin',
-        isLoggedIn: Boolean(user && token),
+        isLoggedIn: Boolean(user),
     };
 };

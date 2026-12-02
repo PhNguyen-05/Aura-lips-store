@@ -1,5 +1,8 @@
 const Product = require('../models/Product');
+const Category = require('../models/Category');
 const mongoose = require('mongoose');
+const { parsePagination } = require('../utils/pagination');
+const { respondWithInternalError } = require('../middleware/errorHandler');
 
 const slugify = (value = '') =>
     value
@@ -43,12 +46,17 @@ const getProducts = async (req, res) => {
         } = req.query;
         const filter = {};
 
+        if (minPrice !== undefined && maxPrice !== undefined && Number(minPrice) > Number(maxPrice)) {
+            return res.status(400).json({ message: 'Giá thấp nhất không thể lớn hơn giá cao nhất.' });
+        }
+
         if (search) {
+            const safeSearch = escapeRegex(search);
             filter.$or = [
-                { name: { $regex: search, $options: 'i' } },
-                { description: { $regex: search, $options: 'i' } },
-                { lineName: { $regex: search, $options: 'i' } },
-                { shadeName: { $regex: search, $options: 'i' } },
+                { name: { $regex: safeSearch, $options: 'i' } },
+                { description: { $regex: safeSearch, $options: 'i' } },
+                { lineName: { $regex: safeSearch, $options: 'i' } },
+                { shadeName: { $regex: safeSearch, $options: 'i' } },
             ];
         }
         if (category) {
@@ -72,9 +80,7 @@ const getProducts = async (req, res) => {
             filter.stock = { $gt: 0 };
         }
 
-        const pageNumber = Math.max(1, Number(page) || 1);
-        const pageSize = Math.max(1, Number(limit) || 16);
-        const skip = (pageNumber - 1) * pageSize;
+        const { page: pageNumber, limit: pageSize, skip } = parsePagination({ page, limit }, { defaultLimit: 16, maxLimit: 48 });
 
         let query = Product.find(filter).populate('category');
 
@@ -103,15 +109,13 @@ const getProducts = async (req, res) => {
             totalPages: Math.ceil(total / pageSize),
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
 const getTopSellingProducts = async (req, res) => {
     try {
-        const pageNumber = Math.max(1, Number(req.query.page) || 1);
-        const pageSize = Math.max(1, Number(req.query.limit) || 10);
-        const skip = (pageNumber - 1) * pageSize;
+        const { page: pageNumber, limit: pageSize, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 24 });
 
         const total = await Product.countDocuments();
         const products = await Product.find()
@@ -128,15 +132,13 @@ const getTopSellingProducts = async (req, res) => {
             totalPages: Math.ceil(total / pageSize),
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
 const getTopViewedProducts = async (req, res) => {
     try {
-        const pageNumber = Math.max(1, Number(req.query.page) || 1);
-        const pageSize = Math.max(1, Number(req.query.limit) || 10);
-        const skip = (pageNumber - 1) * pageSize;
+        const { page: pageNumber, limit: pageSize, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 24 });
 
         const total = await Product.countDocuments();
         const products = await Product.find()
@@ -153,18 +155,19 @@ const getTopViewedProducts = async (req, res) => {
             totalPages: Math.ceil(total / pageSize),
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
 const getProductLines = async (req, res) => {
     try {
-        const lineLimit = Math.max(1, Number(req.query.lineLimit) || 8);
-        const productLimit = Math.max(1, Number(req.query.productLimit) || 10);
+        const lineLimit = Math.min(24, Number(req.query.lineLimit) || 8);
+        const productLimit = Math.min(100, Number(req.query.productLimit) || 10);
 
         const products = await Product.find()
             .populate('category')
-            .sort({ lineName: 1, name: 1, shadeCode: 1, createdAt: -1 });
+            .sort({ lineName: 1, name: 1, shadeCode: 1, createdAt: -1 })
+            .limit(5000);
 
         const groups = new Map();
         products.forEach((product) => {
@@ -192,12 +195,13 @@ const getProductLines = async (req, res) => {
                 .slice(0, lineLimit)
         );
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
 const getProductById = async (req, res) => {
     try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Mã sản phẩm không hợp lệ.' });
         const product = await Product.findByIdAndUpdate(
             req.params.id,
             { $inc: { views: 1 } },
@@ -207,12 +211,13 @@ const getProductById = async (req, res) => {
         if (!product) return res.status(404).json({ message: 'Khong tim thay san pham' });
         res.json(product);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
 const getProductLine = async (req, res) => {
     try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Mã sản phẩm không hợp lệ.' });
         const product = await Product.findById(req.params.id).populate('category');
         if (!product) return res.status(404).json({ message: 'Khong tim thay san pham' });
 
@@ -229,16 +234,18 @@ const getProductLine = async (req, res) => {
             ],
         })
             .populate('category')
-            .sort({ shadeCode: 1, name: 1 });
+            .sort({ shadeCode: 1, name: 1 })
+            .limit(100);
 
         res.json(line.length > 0 ? line : [product]);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
 const getSimilarProducts = async (req, res) => {
     try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Mã sản phẩm không hợp lệ.' });
         const product = await Product.findById(req.params.id);
         if (!product) return res.status(404).json({ message: 'Khong tim thay san pham' });
 
@@ -251,16 +258,37 @@ const getSimilarProducts = async (req, res) => {
 
         res.json(similar);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
 const createProduct = async (req, res) => {
     try {
-        const product = await Product.create(req.body);
+        const allowedFields = [
+            'name', 'description', 'lineName', 'lineSlug', 'shadeCode', 'shadeName', 'sku',
+            'price', 'originalPrice', 'images', 'colors', 'variants', 'stock', 'category', 'isFeatured',
+        ];
+        const body = req.body || {};
+        const productData = Object.fromEntries(
+            allowedFields
+                .filter((field) => body[field] !== undefined)
+                .map((field) => [field, body[field]])
+        );
+
+        if (productData.category && !await Category.exists({ _id: productData.category })) {
+            return res.status(400).json({ message: 'Danh mục sản phẩm không tồn tại.' });
+        }
+
+        const product = await Product.create(productData);
         res.status(201).json(product);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({ message: 'Dữ liệu sản phẩm không hợp lệ.' });
+        }
+        if (error.code === 11000) {
+            return res.status(409).json({ message: 'Sản phẩm bị trùng dữ liệu duy nhất.' });
+        }
+        return respondWithInternalError(res, error);
     }
 };
 

@@ -6,11 +6,17 @@
 require('dotenv').config();
 const connectDB = require('./config/database');
 
+if (process.env.NODE_ENV !== 'development') {
+    throw new Error('Seed script is only available when NODE_ENV=development.');
+}
+if (process.env.ALLOW_DESTRUCTIVE_SEED !== 'true') {
+    throw new Error('Set ALLOW_DESTRUCTIVE_SEED=true in a development environment to run the destructive seed.');
+}
+
 const Category = require('./models/Category');
 const Product = require('./models/Product');
 const Promotion = require('./models/Promotion');
 const Article = require('./models/Article');
-const User = require('./models/User');
 
 /** @param {string} folder @param {string[]} files */
 const img = (folder, files) => files.map((f) => `/${folder}/${f}`);
@@ -406,33 +412,6 @@ const seed = async () => {
             isFeatured: false,
         },
     ]);
-
-    const demoUsers = [
-        {
-            name: 'Thành viên Demo',
-            email: 'member@auralips.vn',
-            password: '123456',
-            role: 'customer',
-            isVerified: true,
-            phone: '0901234567',
-            address: '123 Nguyễn Huệ, Quận 1, TP.HCM',
-        },
-        {
-            name: 'Quản trị Aura',
-            email: 'admin@auralips.vn',
-            password: 'admin123',
-            role: 'admin',
-            isVerified: true,
-        },
-    ];
-
-    for (const demo of demoUsers) {
-        const existingUser = await User.findOne({ email: demo.email });
-        if (!existingUser) {
-            await User.create(demo);
-            console.log(`👤 Tài khoản: ${demo.email} / ${demo.password} (${demo.role})`);
-        }
-    }
 
     console.log('✅ Seed hoàn tất — 5 danh mục thương hiệu:');
     cats.forEach((c) => {

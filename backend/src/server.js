@@ -86,28 +86,38 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('mongoose');
 const connectDB = require('./config/database');
 const { verifyEmailConnection } = require('./services/emailService');
 const { startOrderAutoConfirmJob } = require('./services/orderStatusService');
+const requestId = require('./middleware/requestId');
+const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
 // ==================== MIDDLEWARE ====================
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(requestId);
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        const error = new Error('Forbidden origin');
+        error.statusCode = 403;
+        return callback(error);
+    },
+    credentials: true,
+    exposedHeaders: ['X-Request-Id', 'X-Total-Count', 'X-Page', 'X-Page-Limit', 'X-Total-Pages'],
+}));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Ảnh nằm trong frontend/public (Vite cũng serve thư mục này khi dev)
 const staticDir = path.join(__dirname, '../../frontend/public');
 app.use(express.static(staticDir));
 app.use('/public', express.static(staticDir));
-
-// Kết nối Database
-connectDB()
-    .then(() => startOrderAutoConfirmJob())
-    .catch((error) => {
-        console.error('[Aura Lips] Khong the khoi dong ket noi database:', error.message);
-    });
 
 // ==================== ROUTES ====================
 app.use('/api/auth', require('./routes/auth'));
@@ -126,9 +136,70 @@ app.get('/', (req, res) => {
     });
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, async () => {
-    console.log(`✅ Server Aura Lips chạy tại: http://localhost:${PORT}`);
-    console.log(`📁 Static files được serve từ thư mục: /public`);
-    await verifyEmailConnection();
+app.use((req, res, next) => {
+    const error = new Error('Not found');
+    error.statusCode = 404;
+    next(error);
 });
+app.use(errorHandler);
+
+const PORT = process.env.PORT || 3000;
+let httpServer;
+let autoConfirmTimer;
+let isShuttingDown = false;
+
+const startServer = async () => {
+    await connectDB();
+    autoConfirmTimer = startOrderAutoConfirmJob();
+
+    httpServer = app.listen(PORT);
+    await new Promise((resolve, reject) => {
+        httpServer.once('listening', resolve);
+        httpServer.once('error', reject);
+    });
+
+    console.log(`[Aura Lips] API listening on port ${PORT}.`);
+    void verifyEmailConnection();
+    return httpServer;
+};
+
+const shutdown = async (signal = 'shutdown') => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`[Aura Lips] Graceful shutdown started (${signal}).`);
+    if (autoConfirmTimer) clearInterval(autoConfirmTimer);
+
+    const forceExit = setTimeout(() => {
+        console.error('[Aura Lips] Graceful shutdown timed out.');
+        process.exit(1);
+    }, 10000);
+    forceExit.unref();
+
+    try {
+        if (httpServer?.listening) {
+            await new Promise((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
+        }
+        await mongoose.disconnect();
+        clearTimeout(forceExit);
+        console.log('[Aura Lips] Graceful shutdown completed.');
+    } catch (error) {
+        const errorType = /^[A-Za-z][A-Za-z0-9]*$/.test(error?.name || '') ? error.name : 'Error';
+        console.error(`[Aura Lips] Graceful shutdown failed (${errorType}).`);
+        process.exitCode = 1;
+    }
+};
+
+if (require.main === module) {
+    startServer().catch(async (error) => {
+        const errorType = /^[A-Za-z][A-Za-z0-9]*$/.test(error?.name || '') ? error.name : 'Error';
+        console.error(`[Aura Lips] Backend startup failed (${errorType}); API was not opened.`);
+        if (autoConfirmTimer) clearInterval(autoConfirmTimer);
+        if (httpServer?.listening) httpServer.close();
+        await mongoose.disconnect().catch(() => undefined);
+        process.exitCode = 1;
+    });
+    process.on('SIGINT', () => { void shutdown('SIGINT'); });
+    process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+}
+
+module.exports = { app, startServer, shutdown };

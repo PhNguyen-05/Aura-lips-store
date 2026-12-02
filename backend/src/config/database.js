@@ -4,8 +4,6 @@ const mongoose = require('mongoose');
 
 const connection = async () => {
     try {
-        console.log("MONGO_DB_URL from .env:", process.env.MONGO_DB_URL); 
-
         if (!process.env.MONGO_DB_URL) {
             throw new Error("MONGO_DB_URL is missing in .env file!");
         }
@@ -23,7 +21,6 @@ const connection = async () => {
         console.log("Database:", dbstate.find(f => f.value === state).label);
         
     } catch (error) {
-        console.log("Connect to MongoDB failed:", error.message);
         throw error;
     }
 };

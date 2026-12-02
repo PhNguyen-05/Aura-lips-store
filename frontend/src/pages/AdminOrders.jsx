@@ -25,6 +25,16 @@ const STATUS_LABELS = {
     cancellation_requested: 'Yêu cầu hủy',
 };
 
+const ORDER_TRANSITIONS = {
+    pending: ['confirmed', 'cancelled'],
+    confirmed: ['preparing', 'cancelled'],
+    preparing: ['shipping', 'cancellation_requested', 'cancelled'],
+    cancellation_requested: ['preparing', 'cancelled'],
+    shipping: ['delivered'],
+    delivered: [],
+    cancelled: [],
+};
+
 const AdminOrders = () => {
     const { isAdmin } = useAuth();
     const [orders, setOrders] = useState([]);
@@ -137,7 +147,7 @@ const AdminOrders = () => {
                                                 onChange={(e) => handleStatusChange(order._id, e.target.value)}
                                                 style={{ minWidth: 160 }}
                                             >
-                                                {STATUS_OPTIONS.filter((o) => o.value).map((opt) => (
+                                                {STATUS_OPTIONS.filter((o) => [order.status, ...(ORDER_TRANSITIONS[order.status] || [])].includes(o.value)).map((opt) => (
                                                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                                                 ))}
                                             </Form.Select>

@@ -24,8 +24,8 @@ const ResetPassword = () => {
             setError('Mật khẩu xác nhận không khớp.');
             return;
         }
-        if (password.length < 6) {
-            setError('Mật khẩu phải có ít nhất 6 ký tự.');
+        if (password.length < 8) {
+            setError('Mật khẩu phải có ít nhất 8 ký tự.');
             return;
         }
         if (otp.length !== 6) {
@@ -99,7 +99,7 @@ const ResetPassword = () => {
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
                                         required
-                                        minLength={6}
+                                        minLength={8}
                                     />
                                     <Button
                                         type="button"
@@ -120,7 +120,7 @@ const ResetPassword = () => {
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                     required
-                                    minLength={6}
+                                    minLength={8}
                                 />
                             </Form.Group>
 

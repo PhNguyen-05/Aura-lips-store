@@ -84,7 +84,7 @@ const Login = () => {
         setLoading(true);
         try {
             const res = await api.post('/auth/login', { email, password });
-            login(res.data.user, res.data.token);
+            login(res.data.user);
             const candidate = location.state?.from;
             const isProfilePath = candidate === '/user/profile' || candidate === '/admin/profile' || candidate === '/profile';
             const roleProfileUrl = res.data.redirectUrl || res.data.profileUrl || (res.data.user?.role === 'admin' ? '/admin/profile' : '/user/profile');

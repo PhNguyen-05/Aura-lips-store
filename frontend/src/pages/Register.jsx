@@ -49,8 +49,8 @@ const Register = () => {
         } else if (name === 'password') {
             if (!value) {
                 newErrors.password = 'Mật khẩu không được để trống';
-            } else if (value.length < 6) {
-                newErrors.password = 'Mật khẩu phải có ít nhất 6 ký tự';
+            } else if (value.length < 8) {
+                newErrors.password = 'Mật khẩu phải có ít nhất 8 ký tự';
             } else {
                 delete newErrors.password;
             }
@@ -154,7 +154,7 @@ const Register = () => {
                 <Form.Group className="mb-3">
                     <Form.Label className="aura-form-label">Mật khẩu</Form.Label>
                     <div className="aura-auth-v2-password">
-                        <Form.Control type={showPassword ? 'text' : 'password'} name="password" className={`aura-form-control ${errors.password ? 'is-invalid' : ''}`} placeholder="Tối thiểu 6 ký tự" value={formData.password} onChange={handleChange} onBlur={handleBlur} required />
+<Form.Control type={showPassword ? 'text' : 'password'} name="password" className={`aura-form-control ${errors.password ? 'is-invalid' : ''}`} placeholder="Tối thiểu 8 ký tự" value={formData.password} onChange={handleChange} onBlur={handleBlur} required minLength={8} />
                         <Button type="button" variant="link" className="aura-auth-v2-password-toggle" aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setShowPassword(!showPassword)}>
                             <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
                         </Button>

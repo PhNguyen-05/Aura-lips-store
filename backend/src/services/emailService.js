@@ -42,7 +42,8 @@ const verifyEmailConnection = async () => {
         console.log('[Aura Lips] Kết nối SMTP thành công — sẵn sàng gửi email.');
         return true;
     } catch (err) {
-        console.error('[Aura Lips] Lỗi kết nối SMTP:', err.message);
+        const errorType = /^[A-Za-z][A-Za-z0-9]*$/.test(err?.name || '') ? err.name : 'Error';
+        console.error(`[Aura Lips] SMTP connection check failed (${errorType}).`);
         transporter = null;
         return false;
     }

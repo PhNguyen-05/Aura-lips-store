@@ -5,6 +5,7 @@ const {
     verifyEmail,
     resendOtp,
     login,
+    logout,
     forgotPassword,
     resetPassword,
     getProfile,
@@ -30,6 +31,7 @@ router.post('/register', authLimiter, registerRules, validate, register);
 router.post('/verify-email', authLimiter, verifyEmailRules, validate, verifyEmail);
 router.post('/resend-otp', authLimiter, resendOtpRules, validate, resendOtp);
 router.post('/login', strictAuthLimiter, loginRules, validate, login);
+router.post('/logout', logout);
 router.post('/google', authLimiter, googleAuth);
 router.post('/forgot-password', authLimiter, forgotPasswordRules, validate, forgotPassword);
 router.post('/reset-password', strictAuthLimiter, resetPasswordRules, validate, resetPassword);

@@ -25,7 +25,7 @@ export const CartProvider = ({ children }) => {
     }, [user]);
 
     const fetchCart = async () => {
-        if (!localStorage.getItem('token')) {
+        if (!user) {
             setCart({ items: [] });
             return;
         }

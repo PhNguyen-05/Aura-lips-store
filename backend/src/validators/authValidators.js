@@ -3,7 +3,7 @@ const { body } = require('express-validator');
 const registerRules = [
     body('name').trim().notEmpty().withMessage('Họ tên không được để trống').isLength({ max: 80 }).withMessage('Họ tên tối đa 80 ký tự'),
     body('email').trim().isEmail().withMessage('Email không hợp lệ').normalizeEmail(),
-    body('password').isLength({ min: 6 }).withMessage('Mật khẩu phải có ít nhất 6 ký tự'),
+    body('password').isLength({ min: 8 }).withMessage('Mật khẩu phải có ít nhất 8 ký tự'),
 ];
 
 const loginRules = [
@@ -27,7 +27,7 @@ const forgotPasswordRules = [
 const resetPasswordRules = [
     body('email').trim().isEmail().withMessage('Email không hợp lệ').normalizeEmail(),
     body('otp').trim().isLength({ min: 6, max: 6 }).withMessage('Mã OTP phải gồm 6 chữ số').isNumeric().withMessage('Mã OTP chỉ gồm số'),
-    body('password').isLength({ min: 6 }).withMessage('Mật khẩu phải có ít nhất 6 ký tự'),
+    body('password').isLength({ min: 8 }).withMessage('Mật khẩu phải có ít nhất 8 ký tự'),
 ];
 
 const updateProfileRules = [
@@ -38,7 +38,7 @@ const updateProfileRules = [
 
 const changePasswordRules = [
     body('currentPassword').notEmpty().withMessage('Vui lòng nhập mật khẩu hiện tại'),
-    body('newPassword').isLength({ min: 6 }).withMessage('Mật khẩu mới phải có ít nhất 6 ký tự'),
+    body('newPassword').isLength({ min: 8 }).withMessage('Mật khẩu mới phải có ít nhất 8 ký tự'),
 ];
 
 module.exports = {

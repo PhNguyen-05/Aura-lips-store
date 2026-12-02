@@ -99,7 +99,7 @@ const Home = () => {
                 <div className="aura-home-promise">
                     <div><i className="bi bi-patch-check" /><span><strong>Chính hãng</strong><small>Cam kết nguồn gốc</small></span></div>
                     <div><i className="bi bi-truck" /><span><strong>Giao hàng nhanh</strong><small>Freeship từ {formatCurrency(300000)}</small></span></div>
-                    <div><i className="bi bi-arrow-repeat" /><span><strong>Đổi trả dễ dàng</strong><small>Hỗ trợ trong 7 ngày</small></span></div>
+                    <div><i className="bi bi-arrow-repeat" /><span><strong>Đổi trả dễ dàng</strong><small>Hỗ trợ trong 15 ngày</small></span></div>
                     <div><i className="bi bi-credit-card" /><span><strong>Thanh toán an tâm</strong><small>Nhiều hình thức linh hoạt</small></span></div>
                 </div>
             </Container>

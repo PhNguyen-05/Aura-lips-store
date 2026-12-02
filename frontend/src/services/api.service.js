@@ -5,23 +5,16 @@ import { logout } from '../store/authSlice';
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000/api',
     headers: { 'Content-Type': 'application/json' },
-});
-
-api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
+    withCredentials: true,
 });
 
 api.interceptors.response.use(
     (response) => response,
     (error) => {
         const isUnauthorized = error.response?.status === 401;
-        const isLoginRequest = error.config?.url?.includes('/auth/login');
+        const isAuthRequest = /\/auth\/(login|google|register|verify-email|resend-otp|forgot-password|reset-password|logout)/.test(error.config?.url || '');
 
-        if (isUnauthorized && !isLoginRequest && localStorage.getItem('token')) {
+        if (isUnauthorized && !isAuthRequest && store.getState().auth.user) {
             store.dispatch(logout());
         }
 

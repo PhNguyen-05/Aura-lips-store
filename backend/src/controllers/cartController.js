@@ -1,5 +1,6 @@
 const Cart = require('../models/Cart');
 const Product = require('../models/Product');
+const { respondWithInternalError } = require('../middleware/errorHandler');
 
 const getCart = async (req, res) => {
     try {
@@ -7,7 +8,7 @@ const getCart = async (req, res) => {
         if (!cart) cart = { items: [] };
         res.json(cart);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -64,7 +65,7 @@ const addToCart = async (req, res) => {
         const updated = await Cart.findOne({ user: req.user.id }).populate('items.product');
         res.json(updated);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -117,7 +118,7 @@ const updateCartItem = async (req, res) => {
         const updated = await Cart.findOne({ user: req.user.id }).populate('items.product');
         res.json(updated);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -139,7 +140,7 @@ const removeFromCart = async (req, res) => {
         const updated = await Cart.findOne({ user: req.user.id }).populate('items.product');
         res.json(updated);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 

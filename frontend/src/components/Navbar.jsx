@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { CartContext } from '../context/CartContext';
 import { Navbar as BootstrapNavbar, Nav, Container, Button, Badge } from 'react-bootstrap';
 import BrandLogo from './BrandLogo';
+import api from '../services/api.service';
 
 const Navbar = () => {
     const { user, logout, isAdmin } = useAuth();
@@ -18,7 +19,8 @@ const Navbar = () => {
         return () => window.removeEventListener('scroll', onScroll);
     }, []);
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        try { await api.post('/auth/logout'); } catch { /* Clear client state even if the server is unreachable. */ }
         logout();
         navigate('/login');
     };

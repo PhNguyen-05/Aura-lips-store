@@ -241,7 +241,7 @@ const UserProfile = () => {
                                         className="aura-form-control"
                                         value={passwordForm.newPassword}
                                         onChange={handlePasswordChange}
-                                        minLength={6}
+                                        minLength={8}
                                         required
                                     />
                                 </Form.Group>
@@ -255,7 +255,7 @@ const UserProfile = () => {
                                         className="aura-form-control"
                                         value={passwordForm.confirmPassword}
                                         onChange={handlePasswordChange}
-                                        minLength={6}
+                                        minLength={8}
                                         required
                                     />
                                 </Form.Group>

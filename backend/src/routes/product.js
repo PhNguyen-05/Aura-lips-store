@@ -11,14 +11,18 @@ const {
     getProductLines,
 } = require('../controllers/productController');
 const authMiddleware = require('../middleware/auth');
+const { adminMiddleware } = require('../middleware/role');
+const validate = require('../middleware/validate');
+const { createProductRules } = require('../validators/productValidators');
+const { productListRules, productLinesRules, paginationRules, mongoIdParamRules } = require('../validators/listValidators');
 
-router.get('/top-selling', getTopSellingProducts);
-router.get('/top-viewed', getTopViewedProducts);
-router.get('/lines', getProductLines);
-router.get('/', getProducts);
-router.get('/:id/similar', getSimilarProducts);
-router.get('/:id/line', getProductLine);
-router.get('/:id', getProductById);
-router.post('/', authMiddleware, createProduct);   // Chỉ admin mới được tạo (sau sẽ thêm role check)
+router.get('/top-selling', paginationRules, validate, getTopSellingProducts);
+router.get('/top-viewed', paginationRules, validate, getTopViewedProducts);
+router.get('/lines', productLinesRules, validate, getProductLines);
+router.get('/', productListRules, validate, getProducts);
+router.get('/:id/similar', mongoIdParamRules, validate, getSimilarProducts);
+router.get('/:id/line', mongoIdParamRules, validate, getProductLine);
+router.get('/:id', mongoIdParamRules, validate, getProductById);
+router.post('/', authMiddleware, adminMiddleware, createProductRules, validate, createProduct);
 
 module.exports = router;

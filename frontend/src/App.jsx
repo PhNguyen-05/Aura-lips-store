@@ -1,4 +1,8 @@
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useDispatch } from 'react-redux';
+import api from './services/api.service';
+import { setAuthenticated, setAnonymous } from './store/authSlice';
 import { CartProvider } from './context/CartContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
@@ -22,6 +26,20 @@ import AdminProfile from './pages/AdminProfile';
 import AdminOrders from './pages/AdminOrders';
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
+
+function SessionBootstrap() {
+    const dispatch = useDispatch();
+
+    useEffect(() => {
+        let active = true;
+        api.get('/auth/profile')
+            .then(({ data }) => { if (active) dispatch(setAuthenticated(data.user)); })
+            .catch(() => { if (active) dispatch(setAnonymous()); });
+        return () => { active = false; };
+    }, [dispatch]);
+
+    return null;
+}
 
 function AppLayout() {
     const location = useLocation();
@@ -83,6 +101,7 @@ function App() {
     return (
         <CartProvider>
             <Router>
+                <SessionBootstrap />
                 <AppLayout />
             </Router>
         </CartProvider>

@@ -4,10 +4,13 @@ const Order = require('../models/Order');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { sendOtpEmail, isEmailConfigured } = require('../services/emailService');
+const { setAuthCookie, clearAuthCookie, getAuthCookie } = require('../services/authCookie');
+const { respondWithInternalError } = require('../middleware/errorHandler');
 
 const OTP_EXPIRES_MS = 15 * 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
 
-const generateOtp = () => String(Math.floor(100000 + Math.random() * 900000));
+const generateOtp = () => String(crypto.randomInt(100000, 1000000));
 
 const hashOtp = (otp) => crypto.createHash('sha256').update(otp).digest('hex');
 
@@ -24,13 +27,16 @@ const sanitizeUser = (user) => ({
 const getProfileUrl = (role) => (role === 'admin' ? '/admin/profile' : '/user/profile');
 
 const signToken = (user) =>
-    jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
-        expiresIn: process.env.JWT_EXPIRES_IN,
+    jwt.sign({ id: user._id, ver: user.authVersion || 0 }, process.env.JWT_SECRET, {
+        expiresIn: '1h',
     });
 
 const register = async (req, res) => {
     try {
         const { name, email, password } = req.body;
+        if (!isEmailConfigured()) {
+            return res.status(503).json({ message: 'Hệ thống email chưa được cấu hình. Không thể tạo tài khoản khi chưa gửi được OTP.' });
+        }
         const existingUser = await User.findOne({ email });
         if (existingUser) return res.status(400).json({ message: 'Email đã tồn tại' });
 
@@ -42,34 +48,25 @@ const register = async (req, res) => {
             isVerified: false,
             otp: hashOtp(otp),
             otpExpires: Date.now() + OTP_EXPIRES_MS,
+            otpAttempts: 0,
         });
 
-        if (isEmailConfigured()) {
-            try {
-                await sendOtpEmail(user.email, otp, 'verify');
-            } catch (mailError) {
-                await User.findByIdAndDelete(user._id);
-                console.error('[Aura Lips] Gửi OTP đăng ký thất bại:', mailError.message);
-                return res.status(503).json({
-                    message: 'Không thể gửi email OTP. Kiểm tra cấu hình SMTP trong file .env.',
-                });
-            }
-        } else {
-            user.isVerified = true;
-            user.otp = undefined;
-            user.otpExpires = undefined;
-            await user.save({ validateBeforeSave: false });
+        try {
+            await sendOtpEmail(user.email, otp, 'verify');
+        } catch (mailError) {
+            await User.findByIdAndDelete(user._id);
+            const mailErrorType = /^[A-Za-z][A-Za-z0-9]*$/.test(mailError.name || '') ? mailError.name : 'Error';
+            console.error(`[Aura Lips] Registration email delivery failed (${mailErrorType}).`);
+            return res.status(503).json({ message: 'Không thể gửi email OTP. Vui lòng thử lại sau.' });
         }
 
         res.status(201).json({
-            message: isEmailConfigured()
-                ? 'Đăng ký thành công. Vui lòng kiểm tra email để nhập mã OTP kích hoạt.'
-                : 'Đăng ký thành công (email chưa cấu hình — tài khoản đã được kích hoạt).',
+            message: 'Đăng ký thành công. Vui lòng kiểm tra email để nhập mã OTP kích hoạt.',
             email: user.email,
-            requiresVerification: isEmailConfigured(),
+            requiresVerification: true,
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -84,18 +81,24 @@ const verifyEmail = async (req, res) => {
         if (!user.otp || !user.otpExpires || user.otpExpires < Date.now()) {
             return res.status(400).json({ message: 'Mã OTP đã hết hạn. Vui lòng gửi lại mã.' });
         }
+        if ((user.otpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+            return res.status(429).json({ message: 'Bạn đã nhập sai mã quá nhiều lần. Vui lòng gửi lại mã OTP.' });
+        }
         if (user.otp !== hashOtp(otp)) {
+            user.otpAttempts = (user.otpAttempts || 0) + 1;
+            await user.save({ validateBeforeSave: false });
             return res.status(400).json({ message: 'Email hoặc mã OTP không đúng' });
         }
 
         user.isVerified = true;
         user.otp = undefined;
         user.otpExpires = undefined;
+        user.otpAttempts = 0;
         await user.save({ validateBeforeSave: false });
 
         res.json({ message: 'Kích hoạt tài khoản thành công. Bạn có thể đăng nhập ngay.' });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -116,12 +119,13 @@ const resendOtp = async (req, res) => {
         const otp = generateOtp();
         user.otp = hashOtp(otp);
         user.otpExpires = Date.now() + OTP_EXPIRES_MS;
+        user.otpAttempts = 0;
         await user.save({ validateBeforeSave: false });
 
         await sendOtpEmail(user.email, otp, 'verify');
         res.json({ message: genericMessage });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -142,18 +146,17 @@ const login = async (req, res) => {
             });
         }
 
-        const token = signToken(user);
+        setAuthCookie(res, signToken(user));
         const userData = sanitizeUser(user);
 
         res.json({
             message: 'Đăng nhập thành công',
-            token,
             user: userData,
             redirectUrl: getProfileUrl(user.role),
             profileUrl: getProfileUrl(user.role),
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -180,6 +183,7 @@ const forgotPassword = async (req, res) => {
         const otp = generateOtp();
         user.resetPasswordToken = hashOtp(otp);
         user.resetPasswordExpires = Date.now() + OTP_EXPIRES_MS;
+        user.resetPasswordAttempts = 0;
         await user.save({ validateBeforeSave: false });
 
         try {
@@ -188,7 +192,8 @@ const forgotPassword = async (req, res) => {
             user.resetPasswordToken = undefined;
             user.resetPasswordExpires = undefined;
             await user.save({ validateBeforeSave: false });
-            console.error('[Aura Lips] Gửi OTP thất bại:', mailError.message);
+            const mailErrorType = /^[A-Za-z][A-Za-z0-9]*$/.test(mailError.name || '') ? mailError.name : 'Error';
+            console.error(`[Aura Lips] Password reset email delivery failed (${mailErrorType}).`);
             return res.status(503).json({
                 message: 'Không thể gửi email. Kiểm tra cấu hình SMTP trong file .env.',
             });
@@ -196,13 +201,17 @@ const forgotPassword = async (req, res) => {
 
         res.json({ message: genericMessage, email: user.email });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
 const resetPassword = async (req, res) => {
     try {
         const { email, otp, password } = req.body;
+        const pendingUser = await User.findOne({ email });
+        if (pendingUser && (pendingUser.resetPasswordAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+            return res.status(429).json({ message: 'Bạn đã nhập sai mã quá nhiều lần. Vui lòng yêu cầu mã OTP mới.' });
+        }
 
         const user = await User.findOne({
             email,
@@ -211,17 +220,23 @@ const resetPassword = async (req, res) => {
         });
 
         if (!user) {
+            if (pendingUser?.resetPasswordToken && pendingUser.resetPasswordExpires > Date.now()) {
+                pendingUser.resetPasswordAttempts = (pendingUser.resetPasswordAttempts || 0) + 1;
+                await pendingUser.save({ validateBeforeSave: false });
+            }
             return res.status(400).json({ message: 'Mã OTP không hợp lệ hoặc đã hết hạn' });
         }
 
         user.password = password;
+        user.authVersion = (user.authVersion || 0) + 1;
         user.resetPasswordToken = undefined;
         user.resetPasswordExpires = undefined;
+        user.resetPasswordAttempts = 0;
         await user.save();
 
         res.json({ message: 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập ngay.' });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -240,7 +255,7 @@ const getProfile = async (req, res) => {
             stats: { orderCount },
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -257,7 +272,7 @@ const updateProfile = async (req, res) => {
 
         res.json({ message: 'Cập nhật hồ sơ thành công', user: sanitizeUser(user) });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -273,11 +288,13 @@ const changePassword = async (req, res) => {
         }
 
         user.password = newPassword;
+        user.authVersion = (user.authVersion || 0) + 1;
         await user.save();
 
+        setAuthCookie(res, signToken(user));
         res.json({ message: 'Đổi mật khẩu thành công' });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -312,14 +329,28 @@ const googleAuth = async (req, res) => {
             await user.save({ validateBeforeSave: false });
         }
 
+        setAuthCookie(res, signToken(user));
         res.json({
             user: sanitizeUser(user),
-            token: signToken(user),
             redirectUrl: getProfileUrl(user.role),
         });
     } catch (error) {
-        res.status(500).json({ message: 'Đăng nhập Google thất bại.' });
+        return respondWithInternalError(res, error);
     }
+};
+
+const logout = async (req, res) => {
+    const token = getAuthCookie(req);
+    if (token) {
+        try {
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            await User.updateOne({ _id: decoded.id, authVersion: decoded.ver || 0 }, { $inc: { authVersion: 1 } });
+        } catch {
+            // Always clear an invalid or expired cookie as well.
+        }
+    }
+    clearAuthCookie(res);
+    res.json({ message: 'Đã đăng xuất.' });
 };
 
 module.exports = {
@@ -327,6 +358,7 @@ module.exports = {
     verifyEmail,
     resendOtp,
     login,
+    logout,
     forgotPassword,
     resetPassword,
     getProfile,

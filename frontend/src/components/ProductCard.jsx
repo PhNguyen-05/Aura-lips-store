@@ -103,18 +103,21 @@ const ProductCard = ({ product, showQuickActions = false }) => {
                         )}
                     </div>
 
-                    <div className="d-flex justify-content-between align-items-center">
+                    <div className="d-flex justify-content-between align-items-center product-card-stock-row">
                         <Badge
                             className={`rounded-pill px-3 py-2 ${product.stock > 0 ? 'badge-stock-in' : 'badge-stock-out'}`}
                         >
                             {product.stock > 0 ? `Còn ${product.stock}` : 'Hết hàng'}
                         </Badge>
-                        <Link to={`/product/${product._id}`}>
-                            <Button className="btn-aura-outline btn-sm py-1 px-3">
-                                <i className="bi bi-heart me-1" />
-                                Xem
-                            </Button>
-                        </Link>
+                        <Button
+                            as={Link}
+                            to={`/product/${product._id}`}
+                            className="btn-aura-outline btn-sm product-card-view-btn"
+                            aria-label={`Xem ${product.name}`}
+                        >
+                            <i className="bi bi-eye" aria-hidden="true" />
+                            <span>Xem</span>
+                        </Button>
                     </div>
 
                     {showQuickActions && (
@@ -124,15 +127,16 @@ const ProductCard = ({ product, showQuickActions = false }) => {
                                 disabled={adding || product.stock <= 0}
                                 onClick={() => handleCartAction(false)}
                             >
-                                <i className="bi bi-bag-plus me-1" />
-                                {adding ? 'Đang thêm...' : 'Thêm giỏ'}
+                                <i className="bi bi-bag-plus" aria-hidden="true" />
+                                <span>{adding ? 'Đang thêm...' : 'Thêm giỏ'}</span>
                             </Button>
                             <Button
                                 className="btn-aura-outline btn-sm py-2"
                                 disabled={adding || product.stock <= 0}
                                 onClick={() => handleCartAction(true)}
                             >
-                                Mua ngay
+                                <i className="bi bi-lightning-charge" aria-hidden="true" />
+                                <span>Mua ngay</span>
                             </Button>
                         </div>
                     )}
