@@ -184,7 +184,7 @@ export default function Shop() {
                         {group.lines.map((line) => {
                             const samples = line.products || [];
                             const image = samples.find((product) => product.images?.[0])?.images?.[0];
-                            const lowestPrice = Math.min(...samples.map((product) => product.price).filter(Number.isFinite));
+                            const lowestPrice = Math.min(...samples.map((product) => product.displayPrice ?? product.price).filter(Number.isFinite));
                             const isSale = samples.some(isSaleActive);
                             const isHot = samples.some((product) => product.isFeatured);
                             return <Col key={lineKey(line)} xs={6} md={4} lg={3}>

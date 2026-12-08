@@ -2,9 +2,11 @@ const Order = require('../models/Order');
 const Cart = require('../models/Cart');
 const Product = require('../models/Product');
 const User = require('../models/User');
+const Promotion = require('../models/Promotion');
 const mongoose = require('mongoose');
 const { parsePagination, setPaginationHeaders } = require('../utils/pagination');
 const { respondWithInternalError } = require('../middleware/errorHandler');
+const { getProductPricing } = require('../services/productPricingService');
 
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const USER_CANCEL_WINDOW_MS = THIRTY_MINUTES;
@@ -14,9 +16,9 @@ const WELCOME_CODE = 'AURA10';
 const WELCOME_DISCOUNT_RATE = 0.10;
 const WELCOME_DISCOUNT_CAP = 50000;
 const WELCOME_MINIMUM = 200000;
-const PAYMENT_METHODS = ['COD', 'E_WALLET', 'BANK_TRANSFER'];
+const PAYMENT_METHODS = ['COD'];
 const ORDER_STATUSES = ['pending', 'confirmed', 'preparing', 'shipping', 'delivered', 'cancelled', 'cancellation_requested'];
-const PAYMENT_STATUSES = ['unpaid', 'pending', 'paid', 'failed', 'refunded'];
+const PAYMENT_STATUSES = ['unpaid', 'pending', 'paid', 'failed', 'refund_pending', 'refunded'];
 const ORDER_TRANSITIONS = {
     pending: ['confirmed', 'cancelled'],
     confirmed: ['preparing', 'cancelled'],
@@ -27,6 +29,18 @@ const ORDER_TRANSITIONS = {
     cancelled: [],
 };
 const canTransitionOrderStatus = (from, to) => ORDER_TRANSITIONS[from]?.includes(to) || false;
+
+const canTransitionPaymentStatus = (order, nextStatus, resultingOrderStatus = order.status) => {
+    const transitions = {
+        unpaid: order.paymentMethod === 'COD' && resultingOrderStatus === 'delivered' ? ['paid'] : [],
+        pending: ['paid', 'failed'],
+        failed: ['pending'],
+        paid: resultingOrderStatus === 'cancelled' ? ['refund_pending'] : [],
+        refund_pending: resultingOrderStatus === 'cancelled' ? ['refunded'] : [],
+        refunded: [],
+    };
+    return transitions[order.paymentStatus]?.includes(nextStatus) || false;
+};
 
 class OrderFlowError extends Error {
     constructor(message, statusCode = 400) {
@@ -56,6 +70,81 @@ const getSelectedKeys = (selectedItems = []) => {
             .filter((item) => item?.productId)
             .map((item) => getItemKey(item.productId.toString(), item.variantId?.toString()))
     );
+};
+
+const calculatePromotionTotals = async ({ userId, discountCode, subtotal, orderItems, session }) => {
+    let shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : STANDARD_SHIPPING_FEE;
+    const normalizedCode = typeof discountCode === 'string' ? discountCode.trim().toUpperCase() : '';
+    if (!normalizedCode) return { discountAmount: 0, shippingFee, totalAmount: subtotal + shippingFee, normalizedCode, promotion: null };
+
+    let query = Promotion.findOne({ code: normalizedCode });
+    if (session) query = query.session(session);
+    const promotion = await query;
+    if (promotion) {
+        if (promotion.type === 'banner') throw new OrderFlowError('Chương trình này chỉ hiển thị thông tin, không áp dụng tại checkout.');
+        const now = new Date();
+        if (!promotion.isActive) throw new OrderFlowError('Ưu đãi này hiện không hoạt động.');
+        if (promotion.startsAt && promotion.startsAt > now) throw new OrderFlowError('Ưu đãi này chưa đến thời gian áp dụng.');
+        if (promotion.endsAt && promotion.endsAt <= now) throw new OrderFlowError('Ưu đãi này đã hết hạn.');
+        if (promotion.usageLimit > 0 && promotion.usageCount >= promotion.usageLimit) throw new OrderFlowError('Ưu đãi đã hết lượt sử dụng.');
+        if (subtotal < (promotion.minimumOrder || 0)) {
+            throw new OrderFlowError(`Mã ${normalizedCode} áp dụng cho đơn từ ${(promotion.minimumOrder || 0).toLocaleString('vi-VN')}đ.`);
+        }
+        if (promotion.firstOrderOnly) {
+            const previousOrderQuery = Order.exists({ user: userId, status: { $ne: 'cancelled' } });
+            const previousOrder = session ? await previousOrderQuery.session(session) : await previousOrderQuery;
+            if (previousOrder) throw new OrderFlowError('Mã này chỉ áp dụng cho đơn hàng đầu tiên.');
+        }
+
+        let discountAmount = 0;
+        if (promotion.type === 'freeship') {
+            if (shippingFee <= 0) throw new OrderFlowError('Đơn hàng này đã được miễn phí vận chuyển.');
+            const shipDiscount = Number(promotion.shippingDiscount || promotion.discountValue || shippingFee);
+            shippingFee -= Math.min(shippingFee, Math.max(0, shipDiscount));
+        } else {
+            let discountBase = subtotal;
+            if (promotion.type === 'product-sale' && promotion.product) {
+                discountBase = orderItems
+                    .filter((item) => String(item.product) === String(promotion.product))
+                    .reduce((sum, item) => sum + item.price * item.quantity, 0);
+                if (!discountBase) throw new OrderFlowError('Đơn hàng không có sản phẩm thuộc mã giảm giá này.');
+            }
+            discountAmount = promotion.discountType === 'percent'
+                ? Math.round(discountBase * Number(promotion.discountValue || 0) / 100)
+                : Math.min(discountBase, Number(promotion.discountValue || 0));
+            if (promotion.maxDiscount > 0) discountAmount = Math.min(discountAmount, promotion.maxDiscount);
+            if (discountAmount <= 0) throw new OrderFlowError('Mã ưu đãi chưa có mức giảm hợp lệ.');
+        }
+        return {
+            discountAmount,
+            shippingFee,
+            totalAmount: subtotal - discountAmount + shippingFee,
+            normalizedCode,
+            promotion,
+        };
+    }
+
+    if (normalizedCode !== WELCOME_CODE) throw new OrderFlowError('Mã giảm giá không hợp lệ.');
+    if (subtotal < WELCOME_MINIMUM) throw new OrderFlowError(`Mã AURA10 áp dụng cho đơn từ ${WELCOME_MINIMUM.toLocaleString('vi-VN')}đ.`);
+    const previousOrderQuery = Order.exists({ user: userId, status: { $ne: 'cancelled' } });
+    const previousOrder = session ? await previousOrderQuery.session(session) : await previousOrderQuery;
+    if (previousOrder) throw new OrderFlowError('Mã AURA10 chỉ áp dụng cho đơn hàng đầu tiên.');
+    const discountAmount = Math.min(Math.round(subtotal * WELCOME_DISCOUNT_RATE), WELCOME_DISCOUNT_CAP);
+    return { discountAmount, shippingFee, totalAmount: subtotal - discountAmount + shippingFee, normalizedCode, promotion: null };
+};
+
+const incrementPromotionUsage = async (promotion, session) => {
+    if (!promotion) return;
+    const filter = { _id: promotion._id, isActive: true };
+    if (Number(promotion.usageCount) === 0) filter.$or = [{ usageCount: 0 }, { usageCount: { $exists: false } }];
+    else filter.usageCount = promotion.usageCount;
+    if (promotion.usageLimit > 0) filter.$expr = { $lt: [{ $ifNull: ['$usageCount', 0] }, '$usageLimit'] };
+    const result = await Promotion.updateOne(
+        filter,
+        { $inc: { usageCount: 1 } },
+        { session }
+    );
+    if (result.matchedCount !== 1) throw new OrderFlowError('Ưu đãi vừa hết lượt sử dụng. Vui lòng tải lại đơn hàng.', 409);
 };
 
 const sanitizeUser = (user) => ({
@@ -103,6 +192,54 @@ const restockOrder = async (order, session) => {
 
         // Sold is a display counter; keep it non-negative even for legacy data.
         await Product.updateOne({ _id: item.product }, { $max: { sold: 0 } }, { session });
+    }
+};
+
+const quoteOrder = async (req, res) => {
+    try {
+        const { selectedItems = [], discountCode = '' } = req.body || {};
+        const selectedKeys = getSelectedKeys(selectedItems);
+        const cart = await Cart.findOne({ user: req.user.id }).populate('items.product');
+        if (!cart?.items?.length) throw new OrderFlowError('Giỏ hàng trống.');
+        const cartItems = selectedKeys.size ? cart.items.filter((item) => selectedKeys.has(getCartItemKey(item))) : cart.items;
+        if (selectedKeys.size && cartItems.length !== selectedKeys.size) {
+            throw new OrderFlowError('Không tìm thấy một hoặc nhiều sản phẩm đã chọn trong giỏ hàng.', 409);
+        }
+        if (!cartItems.length) throw new OrderFlowError('Giỏ hàng trống.');
+
+        const pricing = await getProductPricing(cartItems.map((item) => item.product).filter(Boolean));
+        const orderItems = [];
+        for (const item of cartItems) {
+            const product = item.product;
+            if (!product) throw new OrderFlowError('Một sản phẩm trong giỏ không còn tồn tại.', 409);
+            const quantity = Number(item.quantity);
+            if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new OrderFlowError('Số lượng sản phẩm trong giỏ không hợp lệ.');
+            let variant = null;
+            if (item.variant) {
+                variant = product.variants?.find((entry) => String(entry._id) === String(item.variant));
+                if (!variant) throw new OrderFlowError(`${product.name}: biến thể đã chọn không còn tồn tại.`, 409);
+            }
+            const availableStock = variant ? Math.min(product.stock, variant.stock) : product.stock;
+            if (availableStock < quantity) throw new OrderFlowError(`${product.name} không đủ tồn kho cho số lượng đã chọn.`, 409);
+            orderItems.push({
+                product: product._id,
+                price: pricing.get(String(product._id))?.displayPrice ?? product.price,
+                quantity,
+            });
+        }
+        const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        const totals = await calculatePromotionTotals({ userId: req.user.id, discountCode, subtotal, orderItems });
+        res.json({
+            subtotal,
+            discountAmount: totals.discountAmount,
+            shippingFee: totals.shippingFee,
+            totalAmount: totals.totalAmount,
+            discountCode: totals.normalizedCode,
+            promotionTitle: totals.promotion?.title || (totals.normalizedCode === WELCOME_CODE ? 'Ưu đãi khách hàng mới' : ''),
+        });
+    } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ message: error.message });
+        return respondWithInternalError(res, error);
     }
 };
 
@@ -168,6 +305,7 @@ const createOrder = async (req, res) => {
 
             let totalAmount = 0;
             const orderItems = [];
+            const productPricing = await getProductPricing(cartItems.map((item) => item.product).filter(Boolean), { session });
 
             for (const item of cartItems) {
                 const product = item.product;
@@ -207,7 +345,9 @@ const createOrder = async (req, res) => {
                     throw new OrderFlowError(`${product.name} không đủ tồn kho cho số lượng đã chọn.`, 409);
                 }
 
-                totalAmount += product.price * quantity;
+                const pricing = productPricing.get(String(product._id));
+                const unitPrice = pricing?.displayPrice ?? product.price;
+                totalAmount += unitPrice * quantity;
                 orderItems.push({
                     product: product._id,
                     sku: selectedVariant?.sku || product.sku,
@@ -216,39 +356,31 @@ const createOrder = async (req, res) => {
                     shadeCode: product.shadeCode,
                     shadeName: selectedVariant?.colorName || product.shadeName,
                     image: selectedVariant?.images?.[0] || product.images?.[0],
-                    price: product.price,
+                    price: unitPrice,
                     quantity,
                     color: item.color || selectedVariant?.color || product.colors?.[0],
                     variant: item.variant || null,
                 });
             }
 
-            let discountAmount = 0;
-            const normalizedDiscountCode = typeof discountCode === 'string' ? discountCode.trim().toUpperCase() : '';
-            if (normalizedDiscountCode) {
-                if (normalizedDiscountCode !== WELCOME_CODE) {
-                    throw new OrderFlowError('Mã giảm giá không hợp lệ.');
-                }
-                if (totalAmount < WELCOME_MINIMUM) {
-                    throw new OrderFlowError(`Mã AURA10 áp dụng cho đơn từ ${WELCOME_MINIMUM.toLocaleString('vi-VN')}đ.`);
-                }
-                const previousOrder = await Order.exists({ user: req.user.id, status: { $ne: 'cancelled' } }).session(session);
-                if (previousOrder) throw new OrderFlowError('Mã AURA10 chỉ áp dụng cho đơn hàng đầu tiên.');
-                discountAmount = Math.min(Math.round(totalAmount * WELCOME_DISCOUNT_RATE), WELCOME_DISCOUNT_CAP);
-            }
-
-            const shippingFee = totalAmount >= FREE_SHIPPING_THRESHOLD
-                ? 0
-                : STANDARD_SHIPPING_FEE;
+            const totals = await calculatePromotionTotals({
+                userId: req.user.id,
+                discountCode,
+                subtotal: totalAmount,
+                orderItems,
+                session,
+            });
 
             const order = new Order({
                 user: req.user.id,
                 idempotencyKey,
                 items: orderItems,
-                shippingFee,
-                discountCode: normalizedDiscountCode,
-                discountAmount,
-                totalAmount: totalAmount - discountAmount + Number(shippingFee || 0),
+                shippingFee: totals.shippingFee,
+                discountCode: totals.normalizedCode,
+                discountAmount: totals.discountAmount,
+                promotion: totals.promotion?._id || null,
+                promotionTitle: totals.promotion?.title || (totals.normalizedCode === WELCOME_CODE ? 'Ưu đãi khách hàng mới' : ''),
+                totalAmount: totals.totalAmount,
                 shippingAddress: {
                     fullName: shippingAddress.fullName.trim(),
                     phone: shippingAddress.phone.trim(),
@@ -260,6 +392,7 @@ const createOrder = async (req, res) => {
                 autoConfirmAt: new Date(Date.now() + USER_CANCEL_WINDOW_MS),
             });
             await order.save({ session });
+            await incrementPromotionUsage(totals.promotion, session);
 
             const updatedUser = await User.findByIdAndUpdate(
                 req.user.id,
@@ -369,7 +502,7 @@ const cancelOrder = async (req, res) => {
                 note = 'Người dùng hủy đơn trong 30 phút đầu';
                 update.$set.cancelledAt = now;
                 update.$set.cancelReason = reason;
-                if (order.paymentStatus === 'paid') update.$set.paymentStatus = 'refunded';
+                if (order.paymentStatus === 'paid') update.$set.paymentStatus = 'refund_pending';
                 await restockOrder(order, session);
             } else {
                 throw new OrderFlowError('Đơn hàng không thể hủy ở trạng thái hiện tại.');
@@ -441,6 +574,8 @@ const updateOrderStatus = async (req, res) => {
                 update.$set.status = status;
                 if (status === 'confirmed') update.$set.confirmedAt = new Date();
                 if (status === 'cancelled') update.$set.cancelledAt = new Date();
+                if (status === 'cancelled' && order.paymentStatus === 'paid') update.$set.paymentStatus = 'refund_pending';
+                if (status === 'delivered' && order.paymentMethod === 'COD' && order.paymentStatus === 'unpaid') update.$set.paymentStatus = 'paid';
                 update.$push.statusHistory = {
                     status,
                     note: note.trim() || 'Admin cập nhật trạng thái đơn hàng',
@@ -449,6 +584,10 @@ const updateOrderStatus = async (req, res) => {
             }
 
             if (paymentStatus && paymentStatus !== order.paymentStatus) {
+                const resultingStatus = status || order.status;
+                if (!canTransitionPaymentStatus(order, paymentStatus, resultingStatus)) {
+                    throw new OrderFlowError('Không thể chuyển trạng thái thanh toán theo trạng thái đơn hiện tại.', 409);
+                }
                 update.$set.paymentStatus = paymentStatus;
             }
 
@@ -530,10 +669,12 @@ const getAllOrders = async (req, res) => {
 
 module.exports = {
     createOrder,
+    quoteOrder,
     getMyOrders,
     getAllOrders,
     getOrderById,
     cancelOrder,
     updateOrderStatus,
     canTransitionOrderStatus,
+    canTransitionPaymentStatus,
 };

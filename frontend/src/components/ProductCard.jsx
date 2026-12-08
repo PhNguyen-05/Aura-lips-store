@@ -18,7 +18,7 @@ const ProductCard = ({ product, showQuickActions = false }) => {
 
     const attempt = imageState.key === imageKey ? imageState.attempt : 0;
     const discountPercent = isSaleActive(product)
-        ? Math.round((1 - product.price / product.originalPrice) * 100)
+        ? product.saleDiscountPercent || Math.round((1 - product.displayPrice / product.displayOriginalPrice) * 100)
         : 0;
 
     const imgSrc =
@@ -99,11 +99,11 @@ const ProductCard = ({ product, showQuickActions = false }) => {
                 <div className="mt-auto">
                     <div className="d-flex align-items-baseline gap-2 mb-3">
                         <span className="fw-bold text-aura" style={{ fontSize: '1.1rem' }}>
-                            {formatCurrency(product.price)}
+                            {formatCurrency(product.displayPrice ?? product.price)}
                         </span>
                         {discountPercent > 0 && (
                             <small className="text-decoration-line-through text-muted">
-                                {formatCurrency(product.originalPrice)}
+                                {formatCurrency(product.displayOriginalPrice ?? product.originalPrice)}
                             </small>
                         )}
                     </div>

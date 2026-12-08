@@ -47,7 +47,7 @@ const Cart = () => {
 
     const selectedQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
     const selectedTotal = selectedItems.reduce(
-        (sum, item) => sum + (item.product?.price || 0) * item.quantity,
+        (sum, item) => sum + (item.product?.displayPrice ?? item.product?.price ?? 0) * item.quantity,
         0
     );
     const allSelected = items.length > 0 && selectedItems.length === items.length;
@@ -159,7 +159,7 @@ const Cart = () => {
                                         </Col>
                                         <Col md={2} className="text-center">
                                             <h6 className="text-danger fw-bold">
-                                                {formatCurrency(item.product?.price)}
+                                                {formatCurrency(item.product?.displayPrice ?? item.product?.price)}
                                             </h6>
                                             <div className="d-flex align-items-center justify-content-center gap-2 mt-2">
                                                 <Button

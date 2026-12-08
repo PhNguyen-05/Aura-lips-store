@@ -39,6 +39,7 @@ const PAYMENT_STATUS_LABELS = {
     paid: 'Đã thanh toán',
     failed: 'Thanh toán thất bại',
     refunded: 'Đã hoàn tiền',
+    refund_pending: 'Chờ hoàn tiền',
 };
 
 const formatDateTime = (value) => value ? new Date(value).toLocaleString('vi-VN') : '';

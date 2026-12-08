@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -16,8 +16,16 @@ const toCheckoutSelection = (item) => ({
     variantId: item.variant || null,
 });
 
-const getCheckoutIdempotencyKey = (items) => {
-    const signature = JSON.stringify(items.map(getSelectionKey).sort());
+const getCheckoutIdempotencyKey = (items, orderDetails) => {
+    const signature = JSON.stringify({
+        items: items.map((item) => ({
+            ...toCheckoutSelection(item),
+            quantity: Number(item.quantity) || 0,
+        })).sort((a, b) => `${a.productId}-${a.variantId || ''}`.localeCompare(`${b.productId}-${b.variantId || ''}`)),
+        discountCode: (orderDetails.discountCode || '').trim().toUpperCase(),
+        shippingAddress: orderDetails.shippingAddress,
+        paymentMethod: orderDetails.paymentMethod,
+    });
     try {
         const saved = JSON.parse(sessionStorage.getItem('checkoutRequest') || 'null');
         if (saved?.signature === signature && saved.key) return saved.key;
@@ -58,6 +66,9 @@ const Checkout = () => {
     const [submitting, setSubmitting] = useState(false);
     const [message, setMessage] = useState('');
     const [discountCode, setDiscountCode] = useState('');
+    const [quote, setQuote] = useState(null);
+    const [quoteError, setQuoteError] = useState('');
+    const [quoteLoading, setQuoteLoading] = useState(false);
     const [order, setOrder] = useState(null);
 
     const allItems = useMemo(() => cart.items || [], [cart.items]);
@@ -66,12 +77,41 @@ const Checkout = () => {
         if (!selectionKeys.length) return allItems;
         return allItems.filter((item) => selectionKeys.includes(getCartItemKey(item)));
     }, [allItems, selectionKeys]);
-    const subtotal = items.reduce((sum, item) => sum + (item.product?.price || 0) * item.quantity, 0);
-    const shippingFee = subtotal >= 300000 || subtotal === 0 ? 0 : 25000;
-    const estimatedDiscount = discountCode.trim().toUpperCase() === 'AURA10' && subtotal >= 200000
-        ? Math.min(Math.round(subtotal * 0.1), 50000)
-        : 0;
-    const grandTotal = subtotal - estimatedDiscount + shippingFee;
+    const displayedSubtotal = items.reduce((sum, item) => sum + (item.product?.displayPrice ?? item.product?.price ?? 0) * item.quantity, 0);
+    const subtotal = quote?.subtotal ?? displayedSubtotal;
+    const shippingFee = quote?.shippingFee ?? (subtotal >= 300000 || subtotal === 0 ? 0 : 25000);
+    const estimatedDiscount = quote?.discountAmount || 0;
+    const grandTotal = quote?.totalAmount ?? subtotal - estimatedDiscount + shippingFee;
+
+    useEffect(() => {
+        if (!user || !items.length) {
+            setQuote(null);
+            setQuoteError('');
+            setQuoteLoading(false);
+            return undefined;
+        }
+        setQuote(null);
+        setQuoteError('');
+        setQuoteLoading(true);
+        let active = true;
+        const timer = setTimeout(async () => {
+            try {
+                const { data } = await api.post('/orders/quote', {
+                    selectedItems: items.map(toCheckoutSelection),
+                    discountCode,
+                });
+                if (active) { setQuote(data); setQuoteError(''); }
+            } catch (error) {
+                if (active) {
+                    setQuote(null);
+                    setQuoteError(error.response?.data?.message || 'Không thể áp dụng mã ưu đãi.');
+                }
+            } finally {
+                if (active) setQuoteLoading(false);
+            }
+        }, 250);
+        return () => { active = false; clearTimeout(timer); };
+    }, [user?.id, items, discountCode]);
 
     const canSubmit = useMemo(
         () => form.fullName.trim() && form.phone.trim() && form.address.trim() && items.length > 0,
@@ -85,21 +125,26 @@ const Checkout = () => {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
-        if (!canSubmit) return;
+        if (!canSubmit || quoteLoading || quoteError || !quote) return;
 
         setSubmitting(true);
         setMessage('');
         try {
-            const idempotencyKey = getCheckoutIdempotencyKey(items);
+            const shippingAddress = {
+                fullName: form.fullName.trim(),
+                phone: form.phone.trim(),
+                address: form.address.trim(),
+                note: form.note.trim(),
+            };
+            const idempotencyKey = getCheckoutIdempotencyKey(items, {
+                discountCode,
+                shippingAddress,
+                paymentMethod: form.paymentMethod,
+            });
             const res = await api.post('/orders', {
                 selectedItems: items.map(toCheckoutSelection),
                 discountCode,
-                shippingAddress: {
-                    fullName: form.fullName.trim(),
-                    phone: form.phone.trim(),
-                    address: form.address.trim(),
-                    note: form.note.trim(),
-                },
+                shippingAddress,
                 paymentMethod: form.paymentMethod,
             }, { headers: { 'Idempotency-Key': idempotencyKey } });
             setOrder(res.data.order);
@@ -242,24 +287,7 @@ const Checkout = () => {
                                         checked={form.paymentMethod === 'COD'}
                                         onChange={handleChange}
                                     />
-                                    <Form.Check
-                                        type="radio"
-                                        id="payment-bank"
-                                        name="paymentMethod"
-                                        value="BANK_TRANSFER"
-                                        label="Chuyển khoản ngân hàng"
-                                        checked={form.paymentMethod === 'BANK_TRANSFER'}
-                                        onChange={handleChange}
-                                    />
-                                    <Form.Check
-                                        type="radio"
-                                        id="payment-wallet"
-                                        name="paymentMethod"
-                                        value="E_WALLET"
-                                        label="Thanh toán qua ví điện tử"
-                                        checked={form.paymentMethod === 'E_WALLET'}
-                                        onChange={handleChange}
-                                    />
+                                    <small className="text-muted">Chuyển khoản và ví điện tử sẽ mở lại khi được tích hợp thanh toán.</small>
                                 </div>
                             </Card.Body>
                         </Card>
@@ -281,7 +309,7 @@ const Checkout = () => {
                                                 <small className="text-muted">Số lượng: {item.quantity}</small>
                                             </div>
                                             <strong>
-                                                {formatCurrency((item.product?.price || 0) * item.quantity)}
+                                                {formatCurrency((item.product?.displayPrice ?? item.product?.price ?? 0) * item.quantity)}
                                             </strong>
                                         </div>
                                     ))}
@@ -293,21 +321,21 @@ const Checkout = () => {
                                     id="discountCode"
                                     className="aura-form-control mb-2"
                                     value={discountCode}
-                                    onChange={(event) => setDiscountCode(event.target.value)}
-                                    placeholder="Nhập AURA10"
+                                    onChange={(event) => { setQuote(null); setQuoteError(''); setDiscountCode(event.target.value); }}
+                                    placeholder="Nhập mã ưu đãi"
                                     autoComplete="off"
                                 />
-                                <small className="text-muted d-block mb-3">Mã AURA10 dành cho khách hàng mới: giảm 10%, tối đa 50.000đ, áp dụng cho đơn đầu tiên từ 200.000đ.</small>
+                                <small className={`d-block mb-3 ${quoteError ? 'text-danger' : 'text-muted'}`}>{quoteError || (quoteLoading ? 'Đang tính ưu đãi…' : 'Mã giảm giá và freeship sẽ được kiểm tra theo điều kiện của chương trình.')}</small>
                                 <div className="d-flex justify-content-between mb-2">
                                     <span>Tạm tính</span>
                                     <strong>{formatCurrency(subtotal)}</strong>
                                 </div>
-                                {estimatedDiscount > 0 && <div className="d-flex justify-content-between mb-2 text-success"><span>Giảm AURA10</span><strong>-{formatCurrency(estimatedDiscount)}</strong></div>}
+                                {estimatedDiscount > 0 && <div className="d-flex justify-content-between mb-2 text-success"><span>{quote?.promotionTitle || `Giảm ${quote?.discountCode || discountCode}`}</span><strong>-{formatCurrency(estimatedDiscount)}</strong></div>}
                                 <div className="d-flex justify-content-between mb-3">
                                     <span>Phí vận chuyển</span>
                                     <strong>{shippingFee ? formatCurrency(shippingFee) : 'Miễn phí'}</strong>
                                 </div>
-                                <small className="text-muted d-block mb-3">Phí giao hàng 25.000đ; miễn phí vận chuyển khi tạm tính sản phẩm từ 300.000đ.</small>
+                                <small className="text-muted d-block mb-3">Phí giao hàng 25.000đ; miễn phí từ 300.000đ hoặc theo mã freeship áp dụng.</small>
                                 <div className="d-flex justify-content-between fs-5 mb-4">
                                     <strong>Tổng cộng</strong>
                                     <strong className="text-aura">{formatCurrency(grandTotal)}</strong>
@@ -316,7 +344,7 @@ const Checkout = () => {
                                 <Button
                                     type="submit"
                                     className="btn-aura w-100 py-3"
-                                    disabled={!canSubmit || submitting}
+                                    disabled={!canSubmit || submitting || quoteLoading || Boolean(quoteError) || !quote}
                                 >
                                     {submitting ? 'Đang đặt hàng...' : 'Đặt hàng'}
                                 </Button>

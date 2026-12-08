@@ -90,7 +90,7 @@ export const CartProvider = ({ children }) => {
 
     const getTotalPrice = () => {
         return visibleCart.items?.reduce((total, item) => {
-            return total + (item.product?.price || 0) * item.quantity;
+            return total + (item.product?.displayPrice ?? item.product?.price ?? 0) * item.quantity;
         }, 0) || 0;
     };
 

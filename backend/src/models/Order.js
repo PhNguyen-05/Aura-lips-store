@@ -19,6 +19,8 @@ const orderSchema = new mongoose.Schema({
     shippingFee: { type: Number, default: 0 },
     discountCode: { type: String, default: '' },
     discountAmount: { type: Number, default: 0 },
+    promotion: { type: mongoose.Schema.Types.ObjectId, ref: 'Promotion', default: null },
+    promotionTitle: { type: String, default: '' },
     totalAmount: { type: Number, required: true },
     shippingAddress: {
         fullName: String,
@@ -43,7 +45,7 @@ const orderSchema = new mongoose.Schema({
     },
     paymentStatus: {
         type: String,
-        enum: ['unpaid', 'pending', 'paid', 'failed', 'refunded'],
+        enum: ['unpaid', 'pending', 'paid', 'failed', 'refund_pending', 'refunded'],
         default: 'unpaid'
     },
     autoConfirmAt: Date,

@@ -39,7 +39,7 @@ const getDashboard = async (req, res) => {
                 },
             }),
             Order.aggregate([
-                { $match: { status: 'delivered' } },
+                { $match: { status: 'delivered', paymentStatus: 'paid' } },
                 { $group: { _id: null, total: { $sum: '$totalAmount' } } },
             ]),
             Order.find().populate('user', 'name email').sort({ createdAt: -1 }).limit(6),

@@ -33,6 +33,7 @@ const PAYMENT_OPTIONS = [
     { value: 'pending', label: 'Đang chờ' },
     { value: 'paid', label: 'Đã thanh toán' },
     { value: 'failed', label: 'Thất bại' },
+    { value: 'refund_pending', label: 'Chờ hoàn tiền' },
     { value: 'refunded', label: 'Đã hoàn tiền' },
 ];
 
@@ -44,6 +45,18 @@ const ORDER_TRANSITIONS = {
     shipping: ['delivered'],
     delivered: [],
     cancelled: [],
+};
+
+const paymentOptionsFor = (order) => {
+    const allowed = {
+        unpaid: order.paymentMethod === 'COD' && order.status === 'delivered' ? ['paid'] : [],
+        pending: ['paid', 'failed'],
+        failed: ['pending'],
+        paid: order.status === 'cancelled' ? ['refund_pending'] : [],
+        refund_pending: order.status === 'cancelled' ? ['refunded'] : [],
+        refunded: [],
+    }[order.paymentStatus] || [];
+    return PAYMENT_OPTIONS.filter((option) => option.value === order.paymentStatus || allowed.includes(option.value));
 };
 
 const AdminOrders = () => {
@@ -161,7 +174,7 @@ const AdminOrders = () => {
                                         </td>
                                         <td>{formatCurrency(order.totalAmount)}</td>
                                         <td><Badge bg={order.status === 'delivered' ? 'success' : order.status === 'cancelled' ? 'secondary' : 'warning'}>{STATUS_LABELS[order.status] || order.status}</Badge></td>
-                                        <td><Form.Select size="sm" value={order.paymentStatus} disabled={updatingId === order._id} onChange={(e) => handlePaymentChange(order._id, e.target.value)} style={{ minWidth: 150 }}>{PAYMENT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Form.Select></td>
+                                        <td><Form.Select size="sm" value={order.paymentStatus} disabled={updatingId === order._id} onChange={(e) => handlePaymentChange(order._id, e.target.value)} style={{ minWidth: 150 }}>{paymentOptionsFor(order).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Form.Select></td>
                                         <td>{new Date(order.createdAt).toLocaleString('vi-VN')}</td>
                                         <td>
                                             <Form.Select

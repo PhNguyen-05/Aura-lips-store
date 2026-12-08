@@ -1,5 +1,6 @@
 const Cart = require('../models/Cart');
 const Product = require('../models/Product');
+const { attachProductPricing } = require('../services/productPricingService');
 const { respondWithInternalError } = require('../middleware/errorHandler');
 
 const sameVariant = (item, variantId) => (item.variant?.toString() || null) === (variantId || null);
@@ -10,11 +11,22 @@ const getAvailableStock = (product, variantId) => {
     return variant ? variant.stock : null;
 };
 
+const attachCartPricing = async (cart) => {
+    const result = cart?.toObject ? cart.toObject() : cart || { items: [] };
+    const products = (result.items || []).map((item) => item.product).filter(Boolean);
+    const pricedProducts = await attachProductPricing(products);
+    const pricedById = new Map(pricedProducts.map((product) => [String(product._id), product]));
+    result.items = (result.items || []).map((item) => ({
+        ...item,
+        product: item.product ? pricedById.get(String(item.product._id)) || item.product : null,
+    }));
+    return result;
+};
+
 const getCart = async (req, res) => {
     try {
         let cart = await Cart.findOne({ user: req.user.id }).populate('items.product');
-        if (!cart) cart = { items: [] };
-        res.json(cart);
+        res.json(await attachCartPricing(cart));
     } catch (error) {
         return respondWithInternalError(res, error);
     }
@@ -64,7 +76,7 @@ const addToCart = async (req, res) => {
 
         await cart.save();
         const updated = await Cart.findOne({ user: req.user.id }).populate('items.product');
-        res.json(updated);
+        res.json(await attachCartPricing(updated));
     } catch (error) {
         if (error.code === 11000 && !req.cartUniqueRetry) {
             req.cartUniqueRetry = true;
@@ -115,7 +127,7 @@ const updateCartItem = async (req, res) => {
 
         await cart.save();
         const updated = await Cart.findOne({ user: req.user.id }).populate('items.product');
-        res.json(updated);
+        res.json(await attachCartPricing(updated));
     } catch (error) {
         return respondWithInternalError(res, error);
     }
@@ -137,7 +149,7 @@ const removeFromCart = async (req, res) => {
         await cart.save();
 
         const updated = await Cart.findOne({ user: req.user.id }).populate('items.product');
-        res.json(updated);
+        res.json(await attachCartPricing(updated));
     } catch (error) {
         return respondWithInternalError(res, error);
     }

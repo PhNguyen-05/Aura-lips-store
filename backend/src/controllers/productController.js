@@ -1,7 +1,10 @@
 const Product = require('../models/Product');
 const Category = require('../models/Category');
+const Cart = require('../models/Cart');
+const Order = require('../models/Order');
 const mongoose = require('mongoose');
 const { parsePagination } = require('../utils/pagination');
+const { attachProductPricing } = require('../services/productPricingService');
 const { respondWithInternalError } = require('../middleware/errorHandler');
 
 const slugify = (value = '') =>
@@ -67,47 +70,44 @@ const getProducts = async (req, res) => {
         if (lineSlug) {
             filter.lineSlug = lineSlug;
         }
-        if (minPrice || maxPrice) {
-            filter.price = {};
-            if (minPrice) filter.price.$gte = Number(minPrice);
-            if (maxPrice) filter.price.$lte = Number(maxPrice);
-        }
         if (featured === 'true') {
             filter.isFeatured = true;
-        }
-        if (onSale === 'true') {
-            filter.originalPrice = { $exists: true, $gt: 0 };
-            filter.$and = [
-                ...(filter.$and || []),
-                { stock: { $gt: 0 } },
-                { $or: [{ stock: { $gte: 60 } }, { sold: { $lte: 100 } }, { sold: { $exists: false } }] },
-                { $expr: { $gt: ['$originalPrice', '$price'] } },
-            ];
         }
         if (inStock === 'true') {
             filter.stock = { $gt: 0 };
         }
 
         const { page: pageNumber, limit: pageSize, skip } = parsePagination({ page, limit }, { defaultLimit: 16, maxLimit: 48 });
+        const needsEffectiveFiltering = onSale === 'true' || minPrice !== undefined || maxPrice !== undefined || ['price_asc', 'price_desc'].includes(sort);
+        let products;
+        let total;
 
-        let query = Product.find(filter).populate('category');
-
-        if (sort === 'sold') {
-            query = query.sort({ sold: -1 });
-        } else if (sort === 'views') {
-            query = query.sort({ views: -1 });
-        } else if (sort === 'newest') {
-            query = query.sort({ createdAt: -1 });
-        } else if (sort === 'price_asc') {
-            query = query.sort({ price: 1 });
-        } else if (sort === 'price_desc') {
-            query = query.sort({ price: -1 });
+        if (needsEffectiveFiltering) {
+            let candidates = await Product.find(filter).populate('category');
+            candidates = await attachProductPricing(candidates);
+            if (onSale === 'true') candidates = candidates.filter((product) => product.saleActive);
+            if (minPrice !== undefined) candidates = candidates.filter((product) => product.displayPrice >= Number(minPrice));
+            if (maxPrice !== undefined) candidates = candidates.filter((product) => product.displayPrice <= Number(maxPrice));
+            if (sort === 'price_asc') candidates.sort((a, b) => a.displayPrice - b.displayPrice);
+            else if (sort === 'price_desc') candidates.sort((a, b) => b.displayPrice - a.displayPrice);
+            else if (sort === 'sold') candidates.sort((a, b) => b.sold - a.sold);
+            else if (sort === 'views') candidates.sort((a, b) => b.views - a.views);
+            else if (sort === 'newest') candidates.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            else candidates.sort((a, b) => String(a.lineName || '').localeCompare(String(b.lineName || '')) || String(a.shadeCode || '').localeCompare(String(b.shadeCode || '')));
+            total = candidates.length;
+            products = candidates.slice(skip, skip + pageSize);
         } else {
-            query = query.sort({ lineName: 1, shadeCode: 1, createdAt: -1 });
+            let query = Product.find(filter).populate('category');
+            if (sort === 'sold') query = query.sort({ sold: -1 });
+            else if (sort === 'views') query = query.sort({ views: -1 });
+            else if (sort === 'newest') query = query.sort({ createdAt: -1 });
+            else query = query.sort({ lineName: 1, shadeCode: 1, createdAt: -1 });
+            [total, products] = await Promise.all([
+                Product.countDocuments(filter),
+                query.skip(skip).limit(pageSize),
+            ]);
+            products = await attachProductPricing(products);
         }
-
-        const total = await Product.countDocuments(filter);
-        const products = await query.skip(skip).limit(pageSize);
 
         res.json({
             data: products,
@@ -126,11 +126,12 @@ const getTopSellingProducts = async (req, res) => {
         const { page: pageNumber, limit: pageSize, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 24 });
 
         const total = await Product.countDocuments();
-        const products = await Product.find()
+        let products = await Product.find()
             .populate('category')
             .sort({ sold: -1 })
             .skip(skip)
             .limit(pageSize);
+        products = await attachProductPricing(products);
 
         res.json({
             data: products,
@@ -149,11 +150,12 @@ const getTopViewedProducts = async (req, res) => {
         const { page: pageNumber, limit: pageSize, skip } = parsePagination(req.query, { defaultLimit: 10, maxLimit: 24 });
 
         const total = await Product.countDocuments();
-        const products = await Product.find()
+        let products = await Product.find()
             .populate('category')
             .sort({ views: -1 })
             .skip(skip)
             .limit(pageSize);
+        products = await attachProductPricing(products);
 
         res.json({
             data: products,
@@ -172,13 +174,14 @@ const getProductLines = async (req, res) => {
         const lineLimit = Math.min(100, Number(req.query.lineLimit) || 8);
         const productLimit = Math.min(100, Number(req.query.productLimit) || 10);
 
-        const products = await Product.find()
+        let products = await Product.find()
             .populate('category')
             .sort({ lineName: 1, name: 1, shadeCode: 1, createdAt: -1 })
             .limit(5000);
+        const pricedProducts = await attachProductPricing(products);
 
         const groups = new Map();
-        products.forEach((product) => {
+        pricedProducts.forEach((product) => {
             const lineSlug = getLineSlug(product);
             const lineName = product.lineName || getLineKey(product);
             const groupKey = `${product.category?._id?.toString() || 'uncategorized'}:${lineSlug}`;
@@ -218,7 +221,8 @@ const getProductById = async (req, res) => {
         ).populate('category');
 
         if (!product) return res.status(404).json({ message: 'Khong tim thay san pham' });
-        res.json(product);
+        const [pricedProduct] = await attachProductPricing([product]);
+        res.json(pricedProduct);
     } catch (error) {
         return respondWithInternalError(res, error);
     }
@@ -246,7 +250,7 @@ const getProductLine = async (req, res) => {
             .sort({ shadeCode: 1, name: 1 })
             .limit(100);
 
-        res.json(line.length > 0 ? line : [product]);
+        res.json(await attachProductPricing(line.length > 0 ? line : [product]));
     } catch (error) {
         return respondWithInternalError(res, error);
     }
@@ -265,7 +269,7 @@ const getSimilarProducts = async (req, res) => {
             .populate('category')
             .limit(4);
 
-        res.json(similar);
+        res.json(await attachProductPricing(similar));
     } catch (error) {
         return respondWithInternalError(res, error);
     }
@@ -345,7 +349,22 @@ const deleteProduct = async (req, res) => {
             return res.status(400).json({ message: 'Mã sản phẩm không hợp lệ.' });
         }
 
-        const product = await Product.findByIdAndDelete(req.params.id);
+        const productId = req.params.id;
+        const [inCart, inActiveOrder] = await Promise.all([
+            Cart.exists({ 'items.product': productId }),
+            Order.exists({
+                'items.product': productId,
+                status: { $in: ['pending', 'confirmed', 'preparing', 'shipping', 'cancellation_requested'] },
+            }),
+        ]);
+        if (inActiveOrder) {
+            return res.status(409).json({ message: 'Không thể xóa sản phẩm đang nằm trong đơn hàng chưa hoàn tất.' });
+        }
+        if (inCart) {
+            return res.status(409).json({ message: 'Không thể xóa sản phẩm đang có trong giỏ hàng. Hãy chờ khách hoàn tất hoặc bỏ sản phẩm khỏi giỏ.' });
+        }
+
+        const product = await Product.findByIdAndDelete(productId);
         if (!product) return res.status(404).json({ message: 'Không tìm thấy sản phẩm.' });
         res.json({ message: 'Đã xóa sản phẩm.' });
     } catch (error) {
