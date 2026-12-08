@@ -116,7 +116,11 @@ const Register = () => {
             }
         } catch (error) {
             const apiError = error.response?.data?.message || 'Đăng ký thất bại';
-            setErrors({ submit: apiError });
+            if (/email.*(tồn tại|đăng ký|đã có)|duplicate key/i.test(apiError)) {
+                setErrors({ email: 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.' });
+            } else {
+                setErrors({ submit: apiError });
+            }
             setTouchedFields({ name: true, email: true, password: true, confirmPassword: true });
             // Focus on email if it's an email conflict error
             if (apiError.toLowerCase().includes('email')) {
@@ -180,6 +184,7 @@ const Register = () => {
                     {errors.confirmPassword && <span className="aura-form-error">{errors.confirmPassword}</span>}
                 </Form.Group>
 
+                {errors.submit && <div className="aura-form-error mb-3" role="alert">{errors.submit}</div>}
                 <Button type="submit" className="btn-aura w-100 py-3" disabled={loading}>
                     {loading ? (
                         <>

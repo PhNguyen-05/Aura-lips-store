@@ -86,8 +86,8 @@ const Login = () => {
             const res = await api.post('/auth/login', { email, password });
             login(res.data.user);
             const candidate = location.state?.from;
-            const isProfilePath = candidate === '/user/profile' || candidate === '/admin/profile' || candidate === '/profile';
-            const roleProfileUrl = res.data.redirectUrl || res.data.profileUrl || (res.data.user?.role === 'admin' ? '/admin/profile' : '/user/profile');
+            const isProfilePath = candidate === '/user/profile' || candidate === '/admin/profile' || candidate === '/admin/dashboard' || candidate === '/profile';
+            const roleProfileUrl = res.data.redirectUrl || res.data.profileUrl || (res.data.user?.role === 'admin' ? '/admin/dashboard' : '/user/profile');
             const target = candidate && !isProfilePath
                 ? candidate
                 : res.data.user?.role === 'admin'

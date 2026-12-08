@@ -483,9 +483,25 @@ const updateOrderStatus = async (req, res) => {
 
 const getAllOrders = async (req, res) => {
     try {
-        const { status } = req.query;
+        const { status, search } = req.query;
         const filter = {};
         if (status) filter.status = status;
+        if (search?.trim()) {
+            const safeSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const matchingUsers = await User.find({
+                $or: [
+                    { name: { $regex: safeSearch, $options: 'i' } },
+                    { email: { $regex: safeSearch, $options: 'i' } },
+                    { phone: { $regex: safeSearch, $options: 'i' } },
+                ],
+            }).select('_id');
+            filter.$or = [
+                { 'shippingAddress.fullName': { $regex: safeSearch, $options: 'i' } },
+                { 'shippingAddress.phone': { $regex: safeSearch, $options: 'i' } },
+                { user: { $in: matchingUsers.map((user) => user._id) } },
+            ];
+            if (mongoose.isValidObjectId(search.trim())) filter.$or.push({ _id: search.trim() });
+        }
 
         const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 20, maxLimit: 50 });
 

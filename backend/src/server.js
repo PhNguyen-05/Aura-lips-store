@@ -129,6 +129,8 @@ app.use('/api/articles', require('./routes/article'));
 app.use('/api/promotions', require('./routes/promotion'));
 app.use('/api/cart', require('./routes/cart'));
 app.use('/api/orders', require('./routes/order'));
+app.use('/api/admin', require('./routes/admin'));
+app.use('/api/reviews', require('./routes/review'));
 
 // Test route
 app.get('/', (req, res) => {

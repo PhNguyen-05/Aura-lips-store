@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Container, Row, Col, Button } from 'react-bootstrap';
+import { Alert, Card, Container, Row, Col, Button, Form, Spinner } from 'react-bootstrap';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay, Thumbs } from 'swiper/modules';
 import 'swiper/css';
@@ -107,6 +107,13 @@ const ProductDetail = () => {
     const [thumbsSwiper, setThumbsSwiper] = useState(null);
     const [selectedVariantId, setSelectedVariantId] = useState(null);
     const [loadError, setLoadError] = useState('');
+    const [reviewData, setReviewData] = useState({ data: [], averageRating: 0, reviewCount: 0 });
+    const [myReview, setMyReview] = useState(null);
+    const [reviewForm, setReviewForm] = useState({ rating: '5', title: '', comment: '' });
+    const [reviewLoading, setReviewLoading] = useState(false);
+    const [reviewSaving, setReviewSaving] = useState(false);
+    const [reviewMessage, setReviewMessage] = useState('');
+    const [reviewError, setReviewError] = useState('');
 
     useEffect(() => {
         const fetchData = async () => {
@@ -137,6 +144,61 @@ const ProductDetail = () => {
 
         fetchData();
     }, [id]);
+
+    const loadReviews = useCallback(async (productId) => {
+        setReviewLoading(true);
+        setReviewMessage('');
+        setReviewError('');
+        try {
+            const response = await api.get('/reviews', { params: { productId } });
+            setReviewData(response.data);
+            let ownReview = null;
+            if (user) {
+                try {
+                    const ownResponse = await api.get('/reviews/mine', { params: { productId } });
+                    ownReview = ownResponse.data.review || null;
+                } catch {
+                    ownReview = null;
+                }
+            }
+            setMyReview(ownReview);
+            setReviewForm(ownReview
+                ? { rating: String(ownReview.rating), title: ownReview.title || '', comment: ownReview.comment || '' }
+                : { rating: '5', title: '', comment: '' });
+        } catch {
+            setReviewData({ data: [], averageRating: 0, reviewCount: 0 });
+            setMyReview(null);
+        } finally {
+            setReviewLoading(false);
+        }
+    }, [user]);
+
+    useEffect(() => {
+        if (activeProduct?._id) void loadReviews(activeProduct._id);
+    }, [activeProduct?._id, loadReviews]);
+
+    const handleReviewSubmit = async (event) => {
+        event.preventDefault();
+        if (!user) {
+            navigate('/login', { state: { from: `/product/${activeProduct._id}` } });
+            return;
+        }
+        setReviewSaving(true);
+        setReviewError('');
+        setReviewMessage('');
+        try {
+            const payload = { productId: activeProduct._id, ...reviewForm, rating: Number(reviewForm.rating) };
+            const response = myReview
+                ? await api.put(`/reviews/${myReview._id}`, payload)
+                : await api.post('/reviews', payload);
+            setReviewMessage(response.data.message || 'Đã lưu đánh giá.');
+            await loadReviews(activeProduct._id);
+        } catch (error) {
+            setReviewError(error.response?.data?.message || 'Không thể gửi đánh giá.');
+        } finally {
+            setReviewSaving(false);
+        }
+    };
 
     const selectedVariant = useMemo(
         () => activeProduct?.variants?.find((v) => v._id === selectedVariantId) || null,
@@ -385,7 +447,7 @@ const ProductDetail = () => {
                         </div>
 
                         <div className="product-meta-row">
-                            <span className="text-muted">Chưa có đánh giá</span>
+                            <span className="text-muted">{reviewData.reviewCount ? `${reviewData.averageRating.toFixed(1)} / 5 · ${reviewData.reviewCount} đánh giá` : 'Chưa có đánh giá'}</span>
                             <span className="meta-divider" />
                             <span className="meta-spacer" />
                             <span className="product-report-btn">Chính hãng</span>
@@ -484,6 +546,38 @@ const ProductDetail = () => {
                         </div>
                     </Col>
                 </Row>
+            </section>
+
+            <section className="aura-review-section mt-5" aria-labelledby="product-reviews-title">
+                <div className="aura-review-heading">
+                    <div><span className="aura-home-section-kicker">Chia sẻ trải nghiệm</span><h2 id="product-reviews-title" className="font-display">Đánh giá từ khách hàng</h2></div>
+                    <div className="aura-review-summary"><strong>{reviewData.averageRating ? reviewData.averageRating.toFixed(1) : '—'}</strong><span className="aura-review-stars">{'★'.repeat(Math.round(reviewData.averageRating))}{'☆'.repeat(5 - Math.round(reviewData.averageRating))}</span><small>{reviewData.reviewCount} đánh giá</small></div>
+                </div>
+
+                {reviewMessage && <Alert variant="success" className="rounded-4 border-0">{reviewMessage}</Alert>}
+                {reviewError && <Alert variant="danger" className="rounded-4 border-0">{reviewError}</Alert>}
+
+                {user ? (
+                    <Card className="aura-review-form-card border-0 mb-4"><Card.Body className="p-3 p-md-4">
+                        <h3 className="h5 fw-bold mb-1">{myReview ? 'Cập nhật đánh giá của bạn' : 'Viết đánh giá'}</h3>
+                        <p className="text-muted small mb-3">Chỉ tài khoản đã nhận sản phẩm mới có thể gửi đánh giá.</p>
+                        <Form onSubmit={handleReviewSubmit}>
+                            <Row className="g-3">
+                                <Col md={3}><Form.Label>Số sao</Form.Label><Form.Select className="aura-form-control" value={reviewForm.rating} onChange={(event) => setReviewForm((current) => ({ ...current, rating: event.target.value }))}>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} sao</option>)}</Form.Select></Col>
+                                <Col md={9}><Form.Label>Tiêu đề</Form.Label><Form.Control className="aura-form-control" maxLength={120} value={reviewForm.title} onChange={(event) => setReviewForm((current) => ({ ...current, title: event.target.value }))} placeholder="Điều bạn thích nhất?" /></Col>
+                                <Col xs={12}><Form.Label>Bình luận</Form.Label><Form.Control as="textarea" rows={3} className="aura-form-control" required maxLength={3000} value={reviewForm.comment} onChange={(event) => setReviewForm((current) => ({ ...current, comment: event.target.value }))} placeholder="Chia sẻ cảm nhận về màu son, chất son và trải nghiệm của bạn..." /></Col>
+                                <Col xs={12}><Button className="btn-aura rounded-pill px-4" type="submit" disabled={reviewSaving}>{reviewSaving ? <><Spinner size="sm" className="me-2" />Đang gửi...</> : myReview ? 'Cập nhật đánh giá' : 'Gửi đánh giá'}</Button></Col>
+                            </Row>
+                        </Form>
+                    </Card.Body></Card>
+                ) : <p className="text-muted">Đăng nhập và nhận hàng để chia sẻ đánh giá của bạn.</p>}
+
+                {reviewLoading ? <div className="aura-admin-loading"><Spinner animation="border" /><span>Đang tải đánh giá...</span></div> : reviewData.data.length ? (
+                    <div className="aura-review-list">{reviewData.data.map((review) => <article className="aura-review-card" key={review._id}>
+                        <div className="aura-review-avatar">{review.user?.name?.slice(0, 1)?.toUpperCase() || 'K'}</div>
+                        <div className="flex-grow-1"><div className="d-flex flex-wrap align-items-center gap-2"><strong>{review.user?.name || 'Khách hàng'}</strong><span className="aura-review-stars">{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span><small className="text-muted">{new Date(review.createdAt).toLocaleDateString('vi-VN')}</small></div>{review.title && <h3 className="h6 fw-bold mt-2 mb-1">{review.title}</h3>}<p className="mb-0 text-muted">{review.comment}</p></div>
+                    </article>)}</div>
+                ) : <div className="aura-review-empty"><i className="bi bi-chat-square-heart" /><p>Chưa có đánh giá hiển thị. Hãy là người đầu tiên chia sẻ trải nghiệm sau khi nhận hàng.</p></div>}
             </section>
 
             {similar.length > 0 && (

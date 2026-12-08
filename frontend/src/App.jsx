@@ -24,6 +24,11 @@ const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const UserProfile = lazy(() => import('./pages/UserProfile'));
 const AdminProfile = lazy(() => import('./pages/AdminProfile'));
 const AdminOrders = lazy(() => import('./pages/AdminOrders'));
+const AdminProducts = lazy(() => import('./pages/AdminProducts'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminUsers = lazy(() => import('./pages/AdminUsers'));
+const AdminReviews = lazy(() => import('./pages/AdminReviews'));
+const AdminLayout = lazy(() => import('./components/AdminLayout'));
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
 
@@ -44,10 +49,11 @@ function SessionBootstrap() {
 function AppLayout() {
     const location = useLocation();
     const isAuthPage = AUTH_PATHS.includes(location.pathname);
+    const isAdminPage = location.pathname.startsWith('/admin');
 
     return (
         <div className={`d-flex flex-column min-vh-100 ${isAuthPage ? '' : 'aura-app'}`}>
-            {!isAuthPage && <Navbar />}
+            {!isAuthPage && !isAdminPage && <Navbar />}
 
             <main className="flex-grow-1">
                 <Suspense fallback={<div className="d-flex min-vh-50 align-items-center justify-content-center" role="status">Đang tải trang…</div>}>
@@ -74,27 +80,20 @@ function AppLayout() {
                             </ProtectedRoute>
                         }
                     />
-                    <Route
-                        path="/admin/profile"
-                        element={
-                            <ProtectedRoute adminOnly>
-                                <AdminProfile />
-                            </ProtectedRoute>
-                        }
-                    />
-                    <Route
-                        path="/admin/orders"
-                        element={
-                            <ProtectedRoute adminOnly>
-                                <AdminOrders />
-                            </ProtectedRoute>
-                        }
-                    />
+                    <Route path="/admin" element={<ProtectedRoute adminOnly><AdminLayout /></ProtectedRoute>}>
+                        <Route index element={<Navigate to="dashboard" replace />} />
+                        <Route path="dashboard" element={<AdminDashboard />} />
+                        <Route path="products" element={<AdminProducts />} />
+                        <Route path="orders" element={<AdminOrders />} />
+                        <Route path="users" element={<AdminUsers />} />
+                        <Route path="reviews" element={<AdminReviews />} />
+                        <Route path="profile" element={<AdminProfile />} />
+                    </Route>
                 </Routes>
                 </Suspense>
             </main>
 
-            {!isAuthPage && <Footer />}
+            {!isAuthPage && !isAdminPage && <Footer />}
         </div>
     );
 }

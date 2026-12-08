@@ -78,10 +78,16 @@ const Navbar = () => {
                                     Đơn hàng
                                 </Nav.Link>
                                 {isAdmin && (
-                                    <Nav.Link as={Link} to="/admin/orders" className={`aura-nav-link ${isActive('/admin/orders') ? 'active' : ''}`}>
-                                        <i className="bi bi-gear me-1" />
-                                        Quản trị
-                                    </Nav.Link>
+                                    <>
+                                        <Nav.Link as={Link} to="/admin/products" className={`aura-nav-link ${isActive('/admin/products') ? 'active' : ''}`}>
+                                            <i className="bi bi-bag-heart me-1" />
+                                            Quản lý son
+                                        </Nav.Link>
+                                        <Nav.Link as={Link} to="/admin/orders" className={`aura-nav-link ${isActive('/admin/orders') ? 'active' : ''}`}>
+                                            <i className="bi bi-gear me-1" />
+                                            Quản trị
+                                        </Nav.Link>
+                                    </>
                                 )}
                                 <Nav.Link
                                     as={Link}

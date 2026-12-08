@@ -9,6 +9,7 @@
     "start": "node ./src/server.js",
     "seed": "node ./src/seed.js",
     "seed:sample": "node ./src/seed.js --mode=insert-only",
+    "admin:create": "node ./scripts/createAdmin.js",
     "migrate:cart-index": "node ./scripts/migrateCartUniqueUsers.js"
   },
   "keywords": [

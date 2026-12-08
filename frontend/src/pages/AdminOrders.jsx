@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Container, Table, Form, Badge, Alert, Spinner } from 'react-bootstrap';
+import { Container, Table, Form, Badge, Alert, Spinner, Button } from 'react-bootstrap';
 import api from '../services/api.service';
 import { useAuth } from '../hooks/useAuth';
 import { formatCurrency } from '../utils/formatters';
@@ -25,6 +25,14 @@ const STATUS_LABELS = {
     cancellation_requested: 'Yêu cầu hủy',
 };
 
+const PAYMENT_OPTIONS = [
+    { value: 'unpaid', label: 'Chưa thanh toán' },
+    { value: 'pending', label: 'Đang chờ' },
+    { value: 'paid', label: 'Đã thanh toán' },
+    { value: 'failed', label: 'Thất bại' },
+    { value: 'refunded', label: 'Đã hoàn tiền' },
+];
+
 const ORDER_TRANSITIONS = {
     pending: ['confirmed', 'cancelled'],
     confirmed: ['preparing', 'cancelled'],
@@ -39,6 +47,10 @@ const AdminOrders = () => {
     const { isAdmin } = useAuth();
     const [orders, setOrders] = useState([]);
     const [statusFilter, setStatusFilter] = useState('');
+    const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
+    const [total, setTotal] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState('');
     const [updatingId, setUpdatingId] = useState(null);
@@ -46,19 +58,23 @@ const AdminOrders = () => {
     const fetchOrders = useCallback(async () => {
         try {
             setLoading(true);
-            const params = statusFilter ? `?status=${statusFilter}` : '';
-            const res = await api.get(`/orders/admin/all${params}`);
+            const params = { page, limit: 20 };
+            if (statusFilter) params.status = statusFilter;
+            if (search.trim()) params.search = search.trim();
+            const res = await api.get('/orders/admin/all', { params });
             setOrders(res.data.data || []);
+            setTotal(res.data.total || 0);
+            setTotalPages(Math.max(1, res.data.totalPages || 1));
         } catch (error) {
             setMessage(error.response?.data?.message || 'Không thể tải danh sách đơn hàng');
         } finally {
             setLoading(false);
         }
-    }, [statusFilter]);
+    }, [statusFilter, search, page]);
 
     useEffect(() => {
         if (!isAdmin) return undefined;
-        const timer = setTimeout(fetchOrders, 0);
+        const timer = setTimeout(fetchOrders, 250);
         return () => clearTimeout(timer);
     }, [fetchOrders, isAdmin]);
 
@@ -76,28 +92,35 @@ const AdminOrders = () => {
         }
     };
 
+    const handlePaymentChange = async (orderId, paymentStatus) => {
+        setUpdatingId(orderId);
+        setMessage('');
+        try {
+            await api.patch(`/orders/${orderId}/status`, { paymentStatus, note: 'Admin cập nhật thanh toán' });
+            setMessage('Đã cập nhật trạng thái thanh toán.');
+            await fetchOrders();
+        } catch (error) {
+            setMessage(error.response?.data?.message || 'Không thể cập nhật thanh toán.');
+        } finally {
+            setUpdatingId(null);
+        }
+    };
+
     return (
-        <div className="aura-profile-page">
-        <Container className="py-4 py-lg-5">
-            <div className="aura-profile-hero mb-4">
-                <p className="aura-profile-eyebrow mb-2">
-                    <i className="bi bi-gear me-2" />
-                    Quản trị
-                </p>
-                <h1 className="font-display mb-2">Quản lý đơn hàng</h1>
-                <p className="text-muted mb-0">Cập nhật trạng thái đơn cho khách hàng</p>
-            </div>
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-                <div className="d-none" />
-                <Form.Select
-                    style={{ maxWidth: 220 }}
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                >
+        <div className="aura-admin-page">
+        <Container fluid className="py-4 py-xl-5 px-3 px-xl-5">
+            <header className="aura-admin-hero mb-4">
+                <div><span className="aura-admin-eyebrow"><i className="bi bi-receipt-cutoff me-2" />Vận hành cửa hàng</span><h1 className="font-display">Đơn hàng</h1><p>Theo dõi khách đặt mua và cập nhật tiến trình giao hàng.</p></div>
+            </header>
+            <div className="aura-admin-panel mb-4">
+            <div className="aura-admin-toolbar aura-admin-orders-toolbar">
+                <div className="aura-admin-search"><i className="bi bi-search" /><Form.Control aria-label="Tìm đơn hàng" placeholder="Tìm mã đơn, tên, email hoặc số điện thoại..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></div>
+                <Form.Select aria-label="Lọc theo trạng thái" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
                     {STATUS_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                 </Form.Select>
+            </div>
             </div>
 
             {message && <Alert variant="info" className="rounded-4 border-0">{message}</Alert>}
@@ -107,14 +130,15 @@ const AdminOrders = () => {
                     <Spinner animation="border" />
                 </div>
             ) : (
-                <div className="table-responsive aura-profile-card p-3">
-                    <Table hover className="align-middle mb-0">
+                <div className="table-responsive aura-admin-panel">
+                    <Table hover className="aura-admin-table align-middle mb-0">
                         <thead>
                             <tr>
                                 <th>Mã đơn</th>
                                 <th>Khách</th>
                                 <th>Tổng tiền</th>
                                 <th>Trạng thái</th>
+                                <th>Thanh toán</th>
                                 <th>Ngày đặt</th>
                                 <th>Cập nhật</th>
                             </tr>
@@ -122,7 +146,7 @@ const AdminOrders = () => {
                         <tbody>
                             {orders.length === 0 ? (
                                 <tr>
-                                    <td colSpan={6} className="text-center text-muted py-4">Chưa có đơn hàng</td>
+                                    <td colSpan={7} className="text-center text-muted py-4">Chưa có đơn hàng</td>
                                 </tr>
                             ) : (
                                 orders.map((order) => (
@@ -133,11 +157,8 @@ const AdminOrders = () => {
                                             <small className="text-muted">{order.user?.email}</small>
                                         </td>
                                         <td>{formatCurrency(order.totalAmount)}</td>
-                                        <td>
-                                            <Badge bg="light" text="dark" className="me-1">
-                                                {STATUS_LABELS[order.status] || order.status}
-                                            </Badge>
-                                        </td>
+                                        <td><Badge bg={order.status === 'delivered' ? 'success' : order.status === 'cancelled' ? 'secondary' : 'warning'}>{STATUS_LABELS[order.status] || order.status}</Badge></td>
+                                        <td><Form.Select size="sm" value={order.paymentStatus} disabled={updatingId === order._id} onChange={(e) => handlePaymentChange(order._id, e.target.value)} style={{ minWidth: 150 }}>{PAYMENT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Form.Select></td>
                                         <td>{new Date(order.createdAt).toLocaleString('vi-VN')}</td>
                                         <td>
                                             <Form.Select
@@ -159,6 +180,7 @@ const AdminOrders = () => {
                     </Table>
                 </div>
             )}
+            {!loading && total > 0 && <div className="aura-admin-pagination"><span>Trang {page}/{totalPages} · {total} đơn hàng</span><div><Button variant="light" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Trước</Button><Button variant="light" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Sau</Button></div></div>}
         </Container>
         </div>
     );

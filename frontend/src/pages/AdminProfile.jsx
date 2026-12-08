@@ -96,7 +96,17 @@ const AdminProfile = () => {
             isAdmin
         >
             <Row className="g-4 mb-4">
-                <Col md={6}>
+                <Col md={4}>
+                    <Card className="aura-profile-card border-0 h-100 aura-profile-action-card">
+                        <Card.Body className="p-4">
+                            <i className="bi bi-bag-heart fs-2 text-aura mb-3 d-block" />
+                            <h4 className="font-display h5">Quản lý son</h4>
+                            <p className="text-muted small">Thêm, chỉnh sửa giá, tồn kho và trạng thái sản phẩm</p>
+                            <Button as={Link} to="/admin/products" className="btn-aura btn-sm rounded-pill">Mở quản lý son</Button>
+                        </Card.Body>
+                    </Card>
+                </Col>
+                <Col md={4}>
                     <Card className="aura-profile-card border-0 h-100 aura-profile-action-card">
                         <Card.Body className="p-4">
                             <i className="bi bi-receipt-cutoff fs-2 text-aura mb-3 d-block" />
@@ -108,7 +118,7 @@ const AdminProfile = () => {
                         </Card.Body>
                     </Card>
                 </Col>
-                <Col md={6}>
+                <Col md={4}>
                     <Card className="aura-profile-card border-0 h-100 aura-profile-action-card">
                         <Card.Body className="p-4">
                             <i className="bi bi-bag-heart fs-2 text-aura mb-3 d-block" />

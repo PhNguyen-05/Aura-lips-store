@@ -744,6 +744,8 @@ h1, h2, h3, h4, .font-display {
 .aura-auth-v2-fields .aura-form-control.is-invalid { border-color: #b4232f !important; }
 .aura-auth-v2-password { position: relative; }
 .aura-auth-v2-password .aura-form-control { padding-right: 3.25rem !important; }
+.aura-auth-v2-password input::-ms-reveal,
+.aura-auth-v2-password input::-ms-clear { display: none; }
 .aura-auth-v2-password-toggle {
   position: absolute;
   top: 50%;
@@ -1170,6 +1172,205 @@ h1, h2, h3, h4, .font-display {
 /* Member welcome on home */
 .aura-member-banner {
   margin-bottom: 1rem;
+}
+
+/* Admin catalog uses the same soft rose palette as the customer account pages. */
+.aura-admin-shell { display: flex; min-height: 100vh; background: var(--cream); }
+.aura-admin-sidebar { position: sticky; top: 0; display: flex; width: 264px; height: 100vh; flex: 0 0 264px; flex-direction: column; padding: 1.25rem 1rem; border-right: 1px solid #efe5e9; background: rgba(255, 255, 255, 0.94); }
+.aura-admin-brand { display: flex; min-height: 52px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.1rem; padding: 0 0.8rem; color: var(--text-heading); text-decoration: none; }
+.aura-admin-brand > span { color: var(--rose-deep); font-size: 0.6rem; font-weight: 900; letter-spacing: 0.19em; }
+.aura-admin-sidebar-label { margin: 2rem 0 0.65rem; padding: 0 0.8rem; color: #a19098; font-size: 0.67rem; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; }
+.aura-admin-sidebar-nav { display: grid; gap: 0.3rem; }
+.aura-admin-nav-item { display: flex; min-height: 46px; align-items: center; gap: 0.8rem; padding: 0.65rem 0.85rem; border-radius: 12px; color: #786872; font-size: 0.88rem; font-weight: 750; text-decoration: none; transition: background 0.2s ease, color 0.2s ease; }
+.aura-admin-nav-item i { width: 1.15rem; color: #a68d9a; font-size: 1.05rem; text-align: center; }
+.aura-admin-nav-item:hover { background: #fff5f7; color: #9d4963; }
+.aura-admin-nav-item.active { background: linear-gradient(110deg, #fce8ee, #f4edf8); color: #93455e; }
+.aura-admin-nav-item.active i { color: #c35b78; }
+.aura-admin-sidebar-bottom { display: grid; gap: 0.8rem; margin-top: auto; padding: 1rem 0.4rem 0; border-top: 1px solid #f0e8eb; }
+.aura-admin-identity { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+.aura-admin-avatar { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--gradient-btn); color: #fff; font-weight: 900; }
+.aura-admin-identity > span:last-child { display: grid; min-width: 0; }
+.aura-admin-identity strong { overflow: hidden; color: var(--text-heading); font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
+.aura-admin-identity small { color: var(--text-soft); font-size: 0.72rem; }
+.aura-admin-logout { border: 1px solid #eee5e9; border-radius: 10px; color: #75666e; font-size: 0.82rem; text-align: left; }
+.aura-admin-workspace { min-width: 0; flex: 1; }
+.aura-admin-page {
+  min-height: 70vh;
+  background:
+    radial-gradient(ellipse at 88% 0%, rgba(232, 221, 245, 0.4), transparent 33rem),
+    var(--cream);
+}
+
+.aura-admin-hero {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: clamp(1.4rem, 3vw, 2.5rem);
+  border: 1px solid rgba(232, 145, 168, 0.18);
+  border-radius: var(--radius-lg);
+  background: var(--gradient-hero);
+  box-shadow: var(--shadow-soft);
+}
+
+.aura-admin-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  color: var(--rose-deep);
+  font-size: 0.75rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.aura-admin-hero h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.1rem); }
+.aura-admin-hero p { margin: 0.45rem 0 0; color: var(--text-soft); }
+.aura-admin-add-button { flex: 0 0 auto; padding: 0.8rem 1.25rem; border-radius: var(--radius-pill); }
+
+.aura-admin-stat {
+  position: relative;
+  min-height: 108px;
+  padding: 1.15rem 1.25rem;
+  overflow: hidden;
+  border: 1px solid rgba(212, 204, 216, 0.75);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 5px 20px rgba(90, 69, 80, 0.045);
+}
+
+.aura-admin-stat span { display: block; color: var(--text-soft); font-size: 0.82rem; font-weight: 700; }
+.aura-admin-stat strong { display: block; margin-top: 0.15rem; color: var(--text-heading); font-size: 1.7rem; }
+.aura-admin-stat > i { position: absolute; right: 1rem; bottom: 0.65rem; color: rgba(232, 145, 168, 0.35); font-size: 2.5rem; }
+
+.aura-admin-panel {
+  overflow: hidden;
+  border: 1px solid rgba(212, 204, 216, 0.72);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+.aura-admin-toolbar {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(180px, 230px) minmax(170px, 210px);
+  gap: 0.75rem;
+  padding: 1.1rem;
+  border-bottom: 1px solid #f1e9ec;
+  background: rgba(255, 250, 248, 0.8);
+}
+
+.aura-admin-toolbar .form-select,
+.aura-admin-search .form-control {
+  min-height: 44px;
+  border-color: #e8dfe3;
+  border-radius: 12px;
+  color: var(--text-heading);
+}
+
+.aura-admin-search { position: relative; }
+.aura-admin-search > i { position: absolute; z-index: 1; top: 50%; left: 0.9rem; color: #a18e97; transform: translateY(-50%); }
+.aura-admin-search .form-control { padding-left: 2.5rem; }
+
+.aura-admin-table { min-width: 860px; color: var(--text); }
+.aura-admin-table thead th { padding: 0.9rem 1rem; border-bottom-color: #eee6e9; background: #fffaf9; color: #8c747f; font-size: 0.72rem; font-weight: 850; letter-spacing: 0.07em; text-transform: uppercase; white-space: nowrap; }
+.aura-admin-table tbody td { padding: 0.85rem 1rem; border-bottom-color: #f3edef; }
+.aura-admin-table tbody tr:last-child td { border-bottom: 0; }
+.aura-admin-product-cell { display: flex; align-items: center; gap: 0.8rem; min-width: 230px; }
+.aura-admin-product-cell img { width: 54px; height: 58px; flex: 0 0 auto; border-radius: 12px; background: #f6eff1; object-fit: cover; }
+.aura-admin-product-cell strong { display: -webkit-box; overflow: hidden; max-width: 260px; color: var(--text-heading); font-size: 0.9rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.aura-admin-product-cell small { display: block; margin-top: 0.2rem; color: var(--text-soft); font-size: 0.75rem; }
+.aura-admin-price { color: var(--rose-deep); white-space: nowrap; }
+.aura-admin-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 100px; }
+.aura-admin-tag-hot { background: #f2e9f5 !important; color: #725479 !important; }
+.aura-admin-tag-sale { background: #ffedf0 !important; color: #b33251 !important; }
+.aura-admin-row-actions { display: flex; justify-content: flex-end; gap: 0.4rem; }
+.aura-admin-row-actions .btn { width: 36px; height: 36px; border: 1px solid #eee5e9; border-radius: 10px; color: #826e78; }
+.aura-admin-row-actions .btn:hover { background: #fff0f3; color: #a13d5b; }
+.aura-admin-row-actions .aura-admin-delete:hover { background: #fff0ed; color: #bf3741; }
+.aura-admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.1rem; border-top: 1px solid #f1e9ec; color: var(--text-soft); font-size: 0.85rem; }
+.aura-admin-pagination > div { display: flex; gap: 0.5rem; }
+.aura-admin-pagination .btn { border: 1px solid #eadfe4; border-radius: 10px; color: var(--text-heading); }
+.aura-admin-loading { display: flex; min-height: 250px; align-items: center; justify-content: center; gap: 0.7rem; color: var(--text-soft); }
+.aura-admin-loading .spinner-border { width: 1.4rem; height: 1.4rem; color: var(--rose-deep); }
+.aura-admin-alert { border: 0; border-radius: 14px; }
+.aura-admin-modal .modal-content { overflow: hidden; border: 1px solid rgba(212, 204, 216, 0.8); border-radius: 22px; box-shadow: 0 20px 70px rgba(61, 47, 54, 0.18); }
+.aura-admin-modal .modal-header { padding: 1.25rem 1.5rem; border-bottom-color: #f1e9ec; background: var(--gradient-hero); }
+.aura-admin-modal .modal-title { color: var(--text-heading); font-family: var(--font-display); font-size: 1.65rem; font-weight: 700; }
+.aura-admin-modal .modal-body { padding: 1.5rem; }
+.aura-admin-modal .form-label { margin-bottom: 0.35rem; color: #66545d; font-size: 0.83rem; font-weight: 750; }
+.aura-admin-modal .form-control,
+.aura-admin-modal .form-select { min-height: 42px; border-color: #e8dfe3; border-radius: 11px; }
+.aura-admin-modal textarea.form-control { min-height: 88px; }
+.aura-admin-modal .form-check-input:checked { border-color: var(--rose-deep); background-color: var(--rose-deep); }
+.aura-admin-modal .modal-footer { padding: 1rem 1.5rem; border-top-color: #f1e9ec; }
+.aura-admin-discount-hint { padding: 0.7rem 0.9rem; border-radius: 11px; background: #fff0f3; color: #a13353; font-size: 0.85rem; font-weight: 800; }
+.aura-admin-dashboard-tile,
+.aura-admin-revenue-card,
+.aura-admin-alert-card { position: relative; display: block; min-height: 132px; overflow: hidden; padding: 1.25rem; border: 1px solid rgba(212, 204, 216, 0.72); border-radius: var(--radius-md); background: #fff; box-shadow: 0 5px 20px rgba(90, 69, 80, 0.045); text-decoration: none; }
+.aura-admin-dashboard-tile:hover { border-color: #e8b3c2; transform: translateY(-2px); }
+.aura-admin-dashboard-tile span,
+.aura-admin-revenue-card span,
+.aura-admin-alert-card span { display: block; color: var(--text-soft); font-size: 0.83rem; font-weight: 750; }
+.aura-admin-dashboard-tile strong,
+.aura-admin-revenue-card strong,
+.aura-admin-alert-card strong { display: block; margin-top: 0.35rem; color: var(--text-heading); font-size: 1.9rem; }
+.aura-admin-dashboard-tile > i { position: absolute; right: 1rem; bottom: 0.55rem; color: rgba(232, 145, 168, 0.32); font-size: 2.8rem; }
+.aura-admin-revenue-card { background: linear-gradient(120deg, #fff, #fff3f5); }
+.aura-admin-revenue-card strong { color: #a94764; font-size: 1.8rem; }
+.aura-admin-revenue-card small,
+.aura-admin-alert-card small { display: block; margin-top: 0.25rem; color: var(--text-soft); }
+.aura-admin-revenue-card > i { position: absolute; right: 1.15rem; bottom: 0.6rem; color: rgba(232, 145, 168, 0.28); font-size: 3rem; }
+.aura-admin-alert-card { background: linear-gradient(120deg, #fff, #fffaf0); }
+.aura-admin-alert-card strong { color: #a76d28; }
+.aura-admin-alert-card > i:last-child { position: absolute; top: 1.2rem; right: 1.2rem; color: #b89568; }
+.aura-admin-section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.25rem; }
+.aura-admin-section-head .aura-admin-eyebrow { margin-bottom: 0; }
+.aura-admin-section-head h2 { margin: 0.15rem 0 0; color: var(--text-heading); font-family: var(--font-display); font-size: 1.5rem; }
+.aura-admin-users-toolbar { grid-template-columns: minmax(240px, 1fr) minmax(180px, 230px) auto; }
+.aura-admin-user-count { display: flex; min-width: 110px; align-items: center; justify-content: center; gap: 0.45rem; color: var(--text-soft); font-size: 0.8rem; }
+.aura-admin-user-count strong { color: var(--text-heading); font-size: 1.3rem; }
+.aura-admin-user-cell { display: flex; align-items: center; gap: 0.7rem; min-width: 230px; }
+.aura-admin-user-cell > span { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #f8e9ef; color: #a54868; font-weight: 900; }
+.aura-admin-user-cell > div { display: grid; min-width: 0; }
+.aura-admin-user-cell strong { color: var(--text-heading); }
+.aura-admin-user-cell small { color: var(--text-soft); }
+.aura-admin-user-role { background: #f6f1f4 !important; color: #796876 !important; }
+.aura-admin-review-stars { color: #e6a83b; font-size: 1rem; letter-spacing: 0.06em; white-space: nowrap; }
+.aura-admin-review-comment { display: -webkit-box; overflow: hidden; max-width: 310px; color: #62535b; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.aura-admin-reviews-toolbar { grid-template-columns: minmax(240px, 1fr) minmax(150px, 190px) minmax(170px, 220px); }
+.aura-admin-orders-toolbar { grid-template-columns: minmax(260px, 1fr) minmax(180px, 230px); }
+.aura-review-section { padding: clamp(1rem, 3vw, 2rem); border: 1px solid #f0e5e9; border-radius: var(--radius-lg); background: rgba(255, 255, 255, 0.78); }
+.aura-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.aura-review-heading h2 { margin: 0.2rem 0 0; }
+.aura-review-summary { display: grid; justify-items: end; }
+.aura-review-summary > strong { color: var(--text-heading); font-size: 1.6rem; }
+.aura-review-stars { color: #e0a43e; letter-spacing: 0.05em; }
+.aura-review-summary small { color: var(--text-soft); }
+.aura-review-form-card { border-radius: var(--radius-md); background: #fff8f9; }
+.aura-review-list { display: grid; gap: 0.75rem; }
+.aura-review-card { display: flex; gap: 0.85rem; padding: 1rem; border: 1px solid #f1e8eb; border-radius: 14px; background: #fff; }
+.aura-review-avatar { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #f6e8ee; color: #a54868; font-weight: 900; }
+.aura-review-empty { padding: 2rem 1rem; color: var(--text-soft); text-align: center; }
+.aura-review-empty i { color: #d9a5b4; font-size: 2rem; }
+.aura-review-empty p { max-width: 460px; margin: 0.5rem auto 0; }
+
+@media (max-width: 767.98px) {
+  .aura-admin-shell { display: block; }
+  .aura-admin-sidebar { position: sticky; z-index: 1020; width: 100%; height: auto; padding: 0.55rem 0.75rem 0; border-right: 0; border-bottom: 1px solid #efe5e9; }
+  .aura-admin-brand { display: none; }
+  .aura-admin-sidebar-label,
+  .aura-admin-sidebar-bottom { display: none; }
+  .aura-admin-sidebar-nav { display: flex; gap: 0.25rem; overflow-x: auto; padding-bottom: 0.5rem; scrollbar-width: thin; }
+  .aura-admin-nav-item { min-height: 40px; flex: 0 0 auto; gap: 0.45rem; padding: 0.55rem 0.7rem; font-size: 0.78rem; white-space: nowrap; }
+  .aura-admin-nav-item i { font-size: 0.95rem; }
+  .aura-admin-hero { align-items: flex-start; flex-direction: column; }
+  .aura-admin-add-button { width: 100%; }
+  .aura-admin-toolbar { grid-template-columns: 1fr; }
+  .aura-admin-pagination { align-items: flex-start; flex-direction: column; }
+  .aura-admin-pagination > div { width: 100%; }
+  .aura-admin-pagination .btn { flex: 1; }
+  .aura-admin-modal .modal-body { padding: 1rem; }
+  .aura-review-heading { align-items: flex-start; }
 }
 
 .aura-member-banner-inner {

@@ -24,7 +24,7 @@ const sanitizeUser = (user) => ({
     isVerified: user.isVerified !== false,
 });
 
-const getProfileUrl = (role) => (role === 'admin' ? '/admin/profile' : '/user/profile');
+const getProfileUrl = (role) => (role === 'admin' ? '/admin/dashboard' : '/user/profile');
 
 const signToken = (user) =>
     jwt.sign({ id: user._id, ver: user.authVersion || 0 }, process.env.JWT_SECRET, {
@@ -66,6 +66,9 @@ const register = async (req, res) => {
             requiresVerification: true,
         });
     } catch (error) {
+        if (error.code === 11000 && error.keyPattern?.email) {
+            return res.status(409).json({ message: 'Email đã tồn tại' });
+        }
         return respondWithInternalError(res, error);
     }
 };

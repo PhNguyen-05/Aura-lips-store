@@ -15,7 +15,7 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
     }
 
     if (!user) {
-        return <Navigate to="/login" replace state={{ from: adminOnly ? '/admin/profile' : '/user/profile' }} />;
+        return <Navigate to="/login" replace state={{ from: adminOnly ? '/admin/dashboard' : '/user/profile' }} />;
     }
 
     if (adminOnly && !isAdmin) {

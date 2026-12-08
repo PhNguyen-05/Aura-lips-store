@@ -57,6 +57,8 @@ const getProducts = async (req, res) => {
                 { description: { $regex: safeSearch, $options: 'i' } },
                 { lineName: { $regex: safeSearch, $options: 'i' } },
                 { shadeName: { $regex: safeSearch, $options: 'i' } },
+                { shadeCode: { $regex: safeSearch, $options: 'i' } },
+                { sku: { $regex: safeSearch, $options: 'i' } },
             ];
         }
         if (category) {
@@ -297,6 +299,58 @@ const createProduct = async (req, res) => {
     }
 };
 
+const updateProduct = async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(400).json({ message: 'Mã sản phẩm không hợp lệ.' });
+        }
+
+        const allowedFields = [
+            'name', 'description', 'lineName', 'lineSlug', 'shadeCode', 'shadeName', 'sku',
+            'price', 'originalPrice', 'images', 'colors', 'variants', 'stock', 'category', 'isFeatured',
+        ];
+        const productData = Object.fromEntries(
+            allowedFields
+                .filter((field) => req.body?.[field] !== undefined)
+                .map((field) => [field, req.body[field]])
+        );
+
+        if (productData.category && !await Category.exists({ _id: productData.category })) {
+            return res.status(400).json({ message: 'Danh mục sản phẩm không tồn tại.' });
+        }
+
+        const product = await Product.findByIdAndUpdate(
+            req.params.id,
+            { $set: productData },
+            { new: true, runValidators: true }
+        ).populate('category');
+        if (!product) return res.status(404).json({ message: 'Không tìm thấy sản phẩm.' });
+        res.json(product);
+    } catch (error) {
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({ message: 'Dữ liệu sản phẩm không hợp lệ.' });
+        }
+        if (error.code === 11000) {
+            return res.status(409).json({ message: 'SKU sản phẩm đã tồn tại.' });
+        }
+        return respondWithInternalError(res, error);
+    }
+};
+
+const deleteProduct = async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(400).json({ message: 'Mã sản phẩm không hợp lệ.' });
+        }
+
+        const product = await Product.findByIdAndDelete(req.params.id);
+        if (!product) return res.status(404).json({ message: 'Không tìm thấy sản phẩm.' });
+        res.json({ message: 'Đã xóa sản phẩm.' });
+    } catch (error) {
+        return respondWithInternalError(res, error);
+    }
+};
+
 module.exports = {
     getProducts,
     getProductById,
@@ -306,4 +360,6 @@ module.exports = {
     createProduct,
     getTopSellingProducts,
     getTopViewedProducts,
+    updateProduct,
+    deleteProduct,
 };

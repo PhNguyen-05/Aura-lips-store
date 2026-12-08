@@ -9,6 +9,8 @@ const {
     getTopSellingProducts,
     getTopViewedProducts,
     getProductLines,
+    updateProduct,
+    deleteProduct,
 } = require('../controllers/productController');
 const authMiddleware = require('../middleware/auth');
 const { adminMiddleware } = require('../middleware/role');
@@ -24,5 +26,7 @@ router.get('/:id/similar', mongoIdParamRules, validate, getSimilarProducts);
 router.get('/:id/line', mongoIdParamRules, validate, getProductLine);
 router.get('/:id', mongoIdParamRules, validate, getProductById);
 router.post('/', authMiddleware, adminMiddleware, createProductRules, validate, createProduct);
+router.put('/:id', authMiddleware, adminMiddleware, createProductRules, validate, updateProduct);
+router.delete('/:id', authMiddleware, adminMiddleware, deleteProduct);
 
 module.exports = router;

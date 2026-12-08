@@ -38,6 +38,7 @@ const articleListRules = [
 
 const orderListRules = [
     ...paginationRules,
+    query('search').optional().isString().isLength({ max: 120 }).withMessage('Từ khóa tìm đơn tối đa 120 ký tự.'),
     query('status').optional().isIn([
         'pending', 'confirmed', 'preparing', 'shipping', 'delivered', 'cancelled', 'cancellation_requested',
     ]).withMessage('Trạng thái đơn hàng không hợp lệ.'),

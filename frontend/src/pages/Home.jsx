@@ -41,7 +41,7 @@ const Home = () => {
     }, []);
 
     const heroSlides = useMemo(() => {
-        const slides = promotions
+        const brandSlides = promotions
             .filter((promotion) => promotion.title)
             .map((promotion) => ({
                 image: resolveImageUrl(promotion.image, resolveImageUrl('/home-hero.png')),
@@ -50,13 +50,31 @@ const Home = () => {
                 link: promotion.link || '/shop?onSale=true',
             }));
 
-        return slides.length ? slides : [{
+        const categorySlides = categories.map((category) => ({
+            image: resolveImageUrl(category.image, resolveImageUrl('/home-hero.png')),
+            title: `Khám phá ${category.name}`,
+            subtitle: category.description || 'Tìm sắc son yêu thích từ thương hiệu này.',
+            link: `/shop?category=${category._id}`,
+        }));
+
+        const slides = brandSlides.length ? brandSlides : categorySlides.length ? categorySlides : [{
             image: resolveImageUrl('/home-hero.png'),
             title: 'Sắc son dành riêng cho bạn',
             subtitle: 'Khám phá màu son yêu thích và ưu đãi đang có tại Aura Lips.',
             link: '/shop',
         }];
-    }, [promotions]);
+
+        if (user) {
+            slides.unshift({
+                image: resolveImageUrl('/home-hero.png'),
+                title: `Chào mừng ${user.name || 'bạn'} đến với Aura Lips`,
+                subtitle: 'Khám phá sắc son dành riêng cho bạn và những thương hiệu yêu thích.',
+                link: '/shop',
+            });
+        }
+
+        return slides;
+    }, [promotions, categories, user]);
 
     const renderProducts = (products) => (
         <Row className="g-4 aura-home-products">
