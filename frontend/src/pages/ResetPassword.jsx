@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Row, Col, Form, Button, Alert } from 'react-bootstrap';
+import AuthNoticeModal from '../components/AuthNoticeModal';
 import api from '../services/api.service';
 
 const AUTH_IMAGE = '/login/login3.jpg';
@@ -15,6 +16,7 @@ const ResetPassword = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [success, setSuccess] = useState('');
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -36,8 +38,7 @@ const ResetPassword = () => {
         setLoading(true);
         try {
             await api.post('/auth/reset-password', { email, otp, password });
-            alert('Đặt lại mật khẩu thành công!');
-            navigate('/login');
+            setSuccess('Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.');
         } catch (err) {
             setError(err.response?.data?.message || 'Không thể đặt lại mật khẩu.');
         } finally {
@@ -147,6 +148,7 @@ const ResetPassword = () => {
                     </div>
                 </Col>
             </Row>
+            <AuthNoticeModal show={Boolean(success)} title="Đổi mật khẩu thành công" message={success} confirmLabel="Đến đăng nhập" onConfirm={() => navigate('/login')} onHide={() => setSuccess('')} />
         </div>
     );
 };

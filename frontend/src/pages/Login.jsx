@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Form, Button } from 'react-bootstrap';
 import AuthLayout from '../components/AuthLayout';
+import AuthNoticeModal from '../components/AuthNoticeModal';
 import api from '../services/api.service';
 import { useAuth } from '../hooks/useAuth';
 import GoogleAuthButton from '../components/GoogleAuthButton';
@@ -13,6 +14,7 @@ const Login = () => {
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [touchedFields, setTouchedFields] = useState({});
+    const [notice, setNotice] = useState('');
 
     const { login } = useAuth();
     const navigate = useNavigate();
@@ -81,6 +83,7 @@ const Login = () => {
             return;
         }
         
+        setNotice('');
         setLoading(true);
         try {
             const res = await api.post('/auth/login', { email, password });
@@ -101,11 +104,7 @@ const Login = () => {
                 return;
             }
             // Show API error on email field if it's a login error
-            if (data?.message) {
-                setErrors({ email: data.message });
-                setTouchedFields({ email: true });
-                document.querySelector('input[name="email"]')?.focus();
-            }
+            setNotice(data?.message || 'Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.');
 
         } finally {
             setLoading(false);
@@ -194,6 +193,7 @@ const Login = () => {
                     Đăng ký ngay
                 </Link>
             </p>
+            <AuthNoticeModal show={Boolean(notice)} title="Chưa thể đăng nhập" message={notice} variant="danger" onHide={() => setNotice('')} />
         </AuthLayout>
     );
 };

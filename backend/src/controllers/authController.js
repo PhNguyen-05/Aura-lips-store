@@ -141,6 +141,8 @@ const login = async (req, res) => {
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) return res.status(400).json({ message: 'Email hoặc mật khẩu không đúng' });
 
+        if (user.isLocked) return res.status(403).json({ message: 'Tài khoản của bạn đã bị khóa.', reason: user.lockReason || '' });
+
         if (user.isVerified === false) {
             return res.status(403).json({
                 message: 'Tài khoản chưa được kích hoạt. Vui lòng xác nhận OTP qua email.',
@@ -177,7 +179,7 @@ const forgotPassword = async (req, res) => {
             email: new RegExp(`^${email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
         });
         const genericMessage =
-            'Chúng tôi đã gửi mã OTP đến email của bạn. Vui lòng kiểm tra hộp thư (và thư mục Spam).';
+            'Nếu email đã đăng ký, mã OTP sẽ được gửi đến hộp thư của bạn. Vui lòng kiểm tra cả thư mục Spam.';
 
         if (!user) {
             return res.json({ message: genericMessage });
@@ -196,9 +198,17 @@ const forgotPassword = async (req, res) => {
             user.resetPasswordExpires = undefined;
             await user.save({ validateBeforeSave: false });
             const mailErrorType = /^[A-Za-z][A-Za-z0-9]*$/.test(mailError.name || '') ? mailError.name : 'Error';
-            console.error(`[Aura Lips] Password reset email delivery failed (${mailErrorType}).`);
+            const mailErrorCode = /^[A-Z0-9_]+$/.test(mailError.code || '') ? mailError.code : 'UNKNOWN';
+            console.error(`[Aura Lips] Password reset email delivery failed (${mailErrorType}, ${mailErrorCode}).`);
+            const mailMessage = mailError.code === 'EAUTH'
+                ? 'Máy chủ email từ chối đăng nhập. Hãy kiểm tra SMTP_USER và App Password trong backend/.env.'
+                : mailError.code === 'SMTP_RECIPIENT_REJECTED'
+                    ? 'Máy chủ email từ chối địa chỉ nhận. Hãy kiểm tra email đăng ký và cấu hình SMTP_FROM.'
+                : ['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'ECONNREFUSED'].includes(mailError.code)
+                    ? 'Máy chủ không kết nối được SMTP. Hãy kiểm tra SMTP_SERVICE/SMTP_HOST và kết nối mạng.'
+                    : 'Không gửi được email. Hãy kiểm tra SMTP_USER, App Password và cấu hình SMTP trong backend/.env.';
             return res.status(503).json({
-                message: 'Không thể gửi email. Kiểm tra cấu hình SMTP trong file .env.',
+                message: mailMessage,
             });
         }
 

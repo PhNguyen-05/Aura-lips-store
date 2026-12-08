@@ -68,6 +68,7 @@ const Home = () => {
             slides.unshift({
                 image: resolveImageUrl('/home-hero.png'),
                 title: `Chào mừng ${user.name || 'bạn'} đến với Aura Lips`,
+                isWelcome: true,
                 subtitle: 'Khám phá sắc son dành riêng cho bạn và những thương hiệu yêu thích.',
                 link: '/shop',
             });
@@ -95,7 +96,7 @@ const Home = () => {
                             <img src={slide.image} alt={slide.title} className="aura-home-hero-image" />
                             <div className="aura-home-hero-shade" />
                             <Container className="aura-home-hero-container">
-                                <div className="aura-home-hero-copy">
+                                <div className={`aura-home-hero-copy${slide.isWelcome ? ' aura-home-hero-welcome' : ''}`}>
                                     <h1>{slide.title}</h1>
                                     {slide.subtitle && <p>{slide.subtitle}</p>}
                                     <div className="aura-home-hero-actions">

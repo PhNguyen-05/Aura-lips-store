@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Button, Card, Col, Container, Form, Modal, Pagination, Row, Spinner } from 'react-bootstrap';
+import { Alert, Badge, Button, Card, Col, Container, Form, Modal, Row, Spinner } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import api from '../services/api.service';
 import { resolveImageUrl } from '../utils/imageUrl';
 import { formatCurrency } from '../utils/formatters';
+import AuraPagination from '../components/AuraPagination';
+
+const PAGE_SIZE = 10;
 
 const STATUS_STEPS = [
     { key: 'pending', label: 'Đơn hàng mới', icon: 'bi-receipt' },
@@ -56,14 +59,16 @@ const Orders = () => {
     const [cancelling, setCancelling] = useState(false);
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
+    const [total, setTotal] = useState(0);
 
     const fetchOrders = useCallback(async () => {
         try {
             setLoading(true);
-            const res = await api.get('/orders/my-orders', { params: { page, limit: 20 } });
+            const res = await api.get('/orders/my-orders', { params: { page, limit: PAGE_SIZE } });
             const nextOrders = res.data || [];
             setOrders(nextOrders);
             setTotalPages(Number(res.headers['x-total-pages']) || 1);
+            setTotal(Number(res.headers['x-total-count']) || 0);
             if (!nextOrders.length && page > 1) setPage((current) => current - 1);
         } catch (error) {
             setMessage(error.response?.data?.message || 'Không thể tải lịch sử đơn hàng.');
@@ -240,13 +245,7 @@ const Orders = () => {
                 </div>
             )}
 
-            {totalPages > 1 && (
-                <Pagination className="justify-content-center mt-4">
-                    <Pagination.Prev disabled={page <= 1} onClick={() => setPage((current) => current - 1)} />
-                    <Pagination.Item active>{page} / {totalPages}</Pagination.Item>
-                    <Pagination.Next disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)} />
-                </Pagination>
-            )}
+            {total > 0 && <AuraPagination page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} label="đơn hàng" onPageChange={setPage} />}
 
             <Modal show={!!selectedOrder} onHide={() => setSelectedOrder(null)} centered>
                 <Modal.Header closeButton>

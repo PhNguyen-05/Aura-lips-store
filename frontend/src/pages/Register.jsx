@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Form, Button } from 'react-bootstrap';
 import AuthLayout from '../components/AuthLayout';
+import AuthNoticeModal from '../components/AuthNoticeModal';
 import api from '../services/api.service';
 import GoogleAuthButton from '../components/GoogleAuthButton';
 
@@ -20,6 +21,7 @@ const Register = () => {
     const navigate = useNavigate();
     const [errors, setErrors] = useState({});
     const [touchedFields, setTouchedFields] = useState({});
+    const [notice, setNotice] = useState(null);
     const passwordStrength = formData.password.length === 0
         ? 0
         : formData.password.length < 8
@@ -108,11 +110,9 @@ const Register = () => {
                 password: formData.password,
             });
             if (res.data.requiresVerification) {
-                alert(res.data.message || 'Vui lòng kiểm tra email để nhập mã OTP.');
-                navigate(`/verify-email?email=${encodeURIComponent(formData.email)}`);
+                setNotice({ title: 'Kiểm tra email của bạn', message: res.data.message || 'Mã OTP đã được gửi. Hãy nhập mã để xác nhận tài khoản.', destination: `/verify-email?email=${encodeURIComponent(formData.email)}`, confirmLabel: 'Nhập mã OTP', variant: 'success' });
             } else {
-                alert(res.data.message || 'Đăng ký thành công! Vui lòng đăng nhập.');
-                navigate('/login');
+                setNotice({ title: 'Đăng ký thành công', message: res.data.message || 'Tài khoản đã được tạo. Bạn có thể đăng nhập.', destination: '/login', confirmLabel: 'Đăng nhập', variant: 'success' });
             }
         } catch (error) {
             const apiError = error.response?.data?.message || 'Đăng ký thất bại';
@@ -209,6 +209,7 @@ const Register = () => {
                     Đăng nhập
                 </Link>
             </p>
+            <AuthNoticeModal show={Boolean(notice)} title={notice?.title} message={notice?.message} variant={notice?.variant} confirmLabel={notice?.confirmLabel} onConfirm={() => navigate(notice?.destination || '/login')} onHide={() => setNotice(null)} />
         </AuthLayout>
     );
 };

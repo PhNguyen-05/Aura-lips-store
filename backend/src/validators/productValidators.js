@@ -19,6 +19,9 @@ const createProductRules = [
         .trim().notEmpty().withMessage('Tên sản phẩm không được để trống')
         .isLength({ max: 160 }).withMessage('Tên sản phẩm tối đa 160 ký tự'),
     body('description').optional().isString().withMessage('Mô tả không hợp lệ').isLength({ max: 10000 }),
+    body('saleNote').optional().isString().isLength({ max: 500 }),
+    body('featuredNote').optional().isString().isLength({ max: 500 }),
+    integerField('lowStockThreshold', 'Ngưỡng cảnh báo phải là số nguyên không âm', true),
     body('lineName').optional().isString().withMessage('Tên dòng son không hợp lệ').trim().isLength({ max: 160 }),
     body('lineSlug').optional().isString().withMessage('Mã dòng son không hợp lệ').trim().isLength({ max: 180 }),
     body('shadeCode').optional().isString().withMessage('Mã màu không hợp lệ').trim().isLength({ max: 40 }),
@@ -27,7 +30,7 @@ const createProductRules = [
     integerField('price', 'Giá sản phẩm phải là số nguyên không âm'),
     integerField('originalPrice', 'Giá gốc phải là số nguyên không âm', true),
     body('images').optional().isArray({ max: 20 }).withMessage('Tối đa 20 ảnh sản phẩm'),
-    body('images.*').isString().withMessage('Đường dẫn ảnh không hợp lệ').trim().isLength({ max: 2048 }),
+    body('images.*').isString().withMessage('Đường dẫn ảnh không hợp lệ').isLength({ max: 1500000 }),
     body('colors').optional().isArray({ max: 100 }).withMessage('Danh sách màu không hợp lệ'),
     body('colors.*').isString().withMessage('Tên màu không hợp lệ').trim().isLength({ min: 1, max: 80 }),
     body('variants').optional().isArray({ max: 100 }).withMessage('Danh sách biến thể không hợp lệ'),

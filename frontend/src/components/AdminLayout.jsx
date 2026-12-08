@@ -10,6 +10,8 @@ const NAV_ITEMS = [
     { to: '/admin/orders', icon: 'bi-receipt-cutoff', label: 'Đơn hàng' },
     { to: '/admin/users', icon: 'bi-people', label: 'Người dùng' },
     { to: '/admin/reviews', icon: 'bi-chat-square-heart', label: 'Đánh giá & bình luận' },
+    { to: '/admin/suppliers', icon: 'bi-truck', label: 'Nhà cung cấp' },
+    { to: '/admin/promotions', icon: 'bi-ticket-perforated', label: 'Voucher & ưu đãi' },
     { to: '/admin/profile', icon: 'bi-person-gear', label: 'Tài khoản admin' },
 ];
 
@@ -36,7 +38,7 @@ const AdminLayout = () => {
                     ))}
                 </nav>
                 <div className="aura-admin-sidebar-bottom">
-                    <div className="aura-admin-identity"><span className="aura-admin-avatar">{user?.name?.slice(0, 1)?.toUpperCase() || 'A'}</span><span><strong>{user?.name || 'Quản trị viên'}</strong><small>Quản trị viên</small></span></div>
+                    <NavLink to="/admin/profile" className="aura-admin-identity text-decoration-none"><span className="aura-admin-avatar">{user?.name?.slice(0, 1)?.toUpperCase() || 'A'}</span><span><strong>Admin</strong><small>{user?.name || 'Quản trị viên'}</small></span></NavLink>
                     <Button variant="light" className="aura-admin-logout" onClick={handleLogout}><i className="bi bi-box-arrow-right me-2" />Đăng xuất</Button>
                 </div>
             </aside>

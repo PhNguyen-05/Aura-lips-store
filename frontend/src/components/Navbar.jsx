@@ -95,8 +95,8 @@ const Navbar = () => {
                                     className={`aura-user-pill d-inline-flex align-items-center gap-1 text-decoration-none ${isActive(profilePath) ? 'active' : ''}`}
                                     title={user.email}
                                 >
-                                    <i className="bi bi-person-heart me-1 text-aura" />
-                                    <strong>{user.name}</strong>
+                                    <i className={`bi ${isAdmin ? 'bi-shield-lock' : 'bi-person-heart'} me-1 text-aura`} />
+                                    <strong>{isAdmin ? 'Admin' : user.name}</strong>
                                 </Nav.Link>
                                 <Button className="btn-aura-outline btn-sm" onClick={handleLogout}>
                                     <i className="bi bi-box-arrow-right me-1" />

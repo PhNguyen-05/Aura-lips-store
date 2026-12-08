@@ -3,6 +3,7 @@ import { Card, Button, Badge } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { getProductImageCandidates, FALLBACK_IMG } from '../utils/imageUrl';
 import { formatCurrency } from '../utils/formatters';
+import { isSaleActive } from '../utils/productRules';
 import { CartContext } from '../context/cartContextValue';
 import { useAuth } from '../hooks/useAuth';
 
@@ -16,8 +17,7 @@ const ProductCard = ({ product, showQuickActions = false }) => {
     const [adding, setAdding] = useState(false);
 
     const attempt = imageState.key === imageKey ? imageState.attempt : 0;
-    const isSaleEligible = product.stock > 0 && (product.stock >= 60 || (product.sold || 0) <= 100);
-    const discountPercent = isSaleEligible && product.originalPrice > product.price
+    const discountPercent = isSaleActive(product)
         ? Math.round((1 - product.price / product.originalPrice) * 100)
         : 0;
 

@@ -80,7 +80,8 @@ const getProducts = async (req, res) => {
             filter.$and = [
                 ...(filter.$and || []),
                 { stock: { $gt: 0 } },
-                { $or: [{ stock: { $gte: 60 } }, { sold: { $lte: 100 } }] },
+                { $or: [{ stock: { $gte: 60 } }, { sold: { $lte: 100 } }, { sold: { $exists: false } }] },
+                { $expr: { $gt: ['$originalPrice', '$price'] } },
             ];
         }
         if (inStock === 'true') {
@@ -168,7 +169,7 @@ const getTopViewedProducts = async (req, res) => {
 
 const getProductLines = async (req, res) => {
     try {
-        const lineLimit = Math.min(24, Number(req.query.lineLimit) || 8);
+        const lineLimit = Math.min(100, Number(req.query.lineLimit) || 8);
         const productLimit = Math.min(100, Number(req.query.productLimit) || 10);
 
         const products = await Product.find()
@@ -180,9 +181,10 @@ const getProductLines = async (req, res) => {
         products.forEach((product) => {
             const lineSlug = getLineSlug(product);
             const lineName = product.lineName || getLineKey(product);
+            const groupKey = `${product.category?._id?.toString() || 'uncategorized'}:${lineSlug}`;
 
-            if (!groups.has(lineSlug)) {
-                groups.set(lineSlug, {
+            if (!groups.has(groupKey)) {
+                groups.set(groupKey, {
                     lineSlug,
                     lineName,
                     category: product.category,
@@ -190,7 +192,7 @@ const getProductLines = async (req, res) => {
                 });
             }
 
-            const group = groups.get(lineSlug);
+            const group = groups.get(groupKey);
             if (group.products.length < productLimit) {
                 group.products.push(product);
             }
@@ -273,7 +275,7 @@ const createProduct = async (req, res) => {
     try {
         const allowedFields = [
             'name', 'description', 'lineName', 'lineSlug', 'shadeCode', 'shadeName', 'sku',
-            'price', 'originalPrice', 'images', 'colors', 'variants', 'stock', 'category', 'isFeatured',
+            'price', 'originalPrice', 'images', 'colors', 'variants', 'stock', 'lowStockThreshold', 'category', 'isFeatured', 'saleNote', 'featuredNote',
         ];
         const body = req.body || {};
         const productData = Object.fromEntries(
@@ -307,7 +309,7 @@ const updateProduct = async (req, res) => {
 
         const allowedFields = [
             'name', 'description', 'lineName', 'lineSlug', 'shadeCode', 'shadeName', 'sku',
-            'price', 'originalPrice', 'images', 'colors', 'variants', 'stock', 'category', 'isFeatured',
+            'price', 'originalPrice', 'images', 'colors', 'variants', 'stock', 'lowStockThreshold', 'category', 'isFeatured', 'saleNote', 'featuredNote',
         ];
         const productData = Object.fromEntries(
             allowedFields

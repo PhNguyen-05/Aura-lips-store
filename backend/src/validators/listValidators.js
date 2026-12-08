@@ -25,7 +25,7 @@ const productListRules = [
 ];
 
 const productLinesRules = [
-    query('lineLimit').optional().isInt({ min: 1, max: 24 }).withMessage('Số dòng sản phẩm tối đa là 24.'),
+    query('lineLimit').optional().isInt({ min: 1, max: 100 }).withMessage('Số dòng sản phẩm tối đa là 100.'),
     query('productLimit').optional().isInt({ min: 1, max: 100 }).withMessage('Số sản phẩm mỗi dòng tối đa là 100.'),
 ];
 

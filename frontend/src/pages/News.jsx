@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Container, Row, Col, Form, Pagination } from 'react-bootstrap';
+import { Container, Row, Col, Form } from 'react-bootstrap';
 import ArticleCard from '../components/ArticleCard';
 import api from '../services/api.service';
+import AuraPagination from '../components/AuraPagination';
+
+const PAGE_SIZE = 10;
 
 const News = () => {
     const [articles, setArticles] = useState([]);
@@ -10,16 +13,18 @@ const News = () => {
     const [loading, setLoading] = useState(false);
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
+    const [total, setTotal] = useState(0);
 
     const fetchArticles = useCallback(async () => {
         setLoading(true);
         try {
-            const params = new URLSearchParams({ page: String(page), limit: '12' });
+            const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
             if (search) params.append('search', search);
             if (type) params.append('type', type);
             const res = await api.get(`/articles?${params.toString()}`);
             setArticles(res.data);
             setTotalPages(Number(res.headers['x-total-pages']) || 1);
+            setTotal(Number(res.headers['x-total-count']) || 0);
         } catch {
             setArticles([]);
         } finally {
@@ -31,9 +36,6 @@ const News = () => {
         const timer = setTimeout(() => { void fetchArticles(); }, 300);
         return () => clearTimeout(timer);
     }, [fetchArticles]);
-
-    const firstPage = Math.max(1, Math.min(page - 2, totalPages - 4));
-    const visiblePages = Array.from({ length: Math.min(5, totalPages) }, (_, index) => firstPage + index);
 
     return (
         <Container className="py-5">
@@ -80,17 +82,7 @@ const News = () => {
                     ))}
                 </Row>
             )}
-            {totalPages > 1 && (
-                <Pagination className="justify-content-center mt-4">
-                    <Pagination.Prev disabled={page <= 1} onClick={() => setPage((current) => current - 1)} />
-                    {visiblePages.map((pageNumber) => (
-                        <Pagination.Item key={pageNumber} active={pageNumber === page} onClick={() => setPage(pageNumber)}>
-                            {pageNumber}
-                        </Pagination.Item>
-                    ))}
-                    <Pagination.Next disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)} />
-                </Pagination>
-            )}
+            {total > 0 && <AuraPagination page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} label="bài viết" onPageChange={setPage} />}
         </Container>
     );
 };

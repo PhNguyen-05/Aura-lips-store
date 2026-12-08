@@ -43,7 +43,7 @@ const AdminDashboard = () => {
 
                 <Row className="g-3 mb-4">
                     <Col md={6}><div className="aura-admin-revenue-card"><span>Doanh thu đơn đã giao</span><strong>{formatCurrency(stats.deliveredRevenue)}</strong><small>Tính từ các đơn có trạng thái đã giao</small><i className="bi bi-cash-coin" /></div></Col>
-                    <Col md={6}><Link to="/admin/products" className="aura-admin-alert-card"><span><i className="bi bi-exclamation-circle me-2" />Sản phẩm sắp hết</span><strong>{stats.lowStock}</strong><small>Còn từ 1 đến 5 sản phẩm trong kho</small><i className="bi bi-arrow-right" /></Link></Col>
+                    <Col md={6}><Link to="/admin/products" className="aura-admin-alert-card"><span><i className="bi bi-exclamation-circle me-2" />Sản phẩm sắp hết</span><strong>{stats.lowStock}</strong><small>Theo ngưỡng cảnh báo đã cài cho từng sản phẩm</small><i className="bi bi-arrow-right" /></Link></Col>
                 </Row>
 
                 <section className="aura-admin-panel">

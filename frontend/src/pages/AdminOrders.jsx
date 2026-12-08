@@ -3,6 +3,9 @@ import { Container, Table, Form, Badge, Alert, Spinner, Button } from 'react-boo
 import api from '../services/api.service';
 import { useAuth } from '../hooks/useAuth';
 import { formatCurrency } from '../utils/formatters';
+import AuraPagination from '../components/AuraPagination';
+
+const PAGE_SIZE = 10;
 
 const STATUS_OPTIONS = [
     { value: '', label: 'Tất cả' },
@@ -58,7 +61,7 @@ const AdminOrders = () => {
     const fetchOrders = useCallback(async () => {
         try {
             setLoading(true);
-            const params = { page, limit: 20 };
+            const params = { page, limit: PAGE_SIZE };
             if (statusFilter) params.status = statusFilter;
             if (search.trim()) params.search = search.trim();
             const res = await api.get('/orders/admin/all', { params });
@@ -180,7 +183,7 @@ const AdminOrders = () => {
                     </Table>
                 </div>
             )}
-            {!loading && total > 0 && <div className="aura-admin-pagination"><span>Trang {page}/{totalPages} · {total} đơn hàng</span><div><Button variant="light" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Trước</Button><Button variant="light" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Sau</Button></div></div>}
+            {!loading && total > 0 && <AuraPagination admin page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} label="đơn hàng" onPageChange={setPage} />}
         </Container>
         </div>
     );

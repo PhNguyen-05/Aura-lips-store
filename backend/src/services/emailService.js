@@ -17,6 +17,9 @@ const getTransporter = () => {
         transporter = nodemailer.createTransport({
             service: SMTP_SERVICE,
             auth: { user: SMTP_USER, pass: SMTP_PASS },
+            connectionTimeout: 10000,
+            greetingTimeout: 10000,
+            socketTimeout: 15000,
         });
     } else {
         transporter = nodemailer.createTransport({
@@ -24,6 +27,9 @@ const getTransporter = () => {
             port: Number(SMTP_PORT) || 587,
             secure: process.env.SMTP_SECURE === 'true',
             auth: { user: SMTP_USER, pass: SMTP_PASS },
+            connectionTimeout: 10000,
+            greetingTimeout: 10000,
+            socketTimeout: 15000,
         });
     }
 
@@ -43,7 +49,8 @@ const verifyEmailConnection = async () => {
         return true;
     } catch (err) {
         const errorType = /^[A-Za-z][A-Za-z0-9]*$/.test(err?.name || '') ? err.name : 'Error';
-        console.error(`[Aura Lips] SMTP connection check failed (${errorType}).`);
+        const errorCode = /^[A-Z0-9_]+$/.test(err?.code || '') ? err.code : 'UNKNOWN';
+        console.error(`[Aura Lips] SMTP connection check failed (${errorType}, ${errorCode}).`);
         transporter = null;
         return false;
     }
@@ -86,7 +93,12 @@ const sendPasswordResetEmail = async (to, resetUrl) => {
         </div>
     `;
 
-    await transport.sendMail({ from, to, subject, text, html });
+    const info = await transport.sendMail({ from, to, subject, text, html });
+    if (!info.accepted?.length || info.rejected?.length) {
+        const deliveryError = new Error('SMTP_RECIPIENT_REJECTED');
+        deliveryError.code = 'SMTP_RECIPIENT_REJECTED';
+        throw deliveryError;
+    }
 };
 
 const sendOtpEmail = async (to, otp, purpose = 'verify') => {
@@ -118,7 +130,12 @@ const sendOtpEmail = async (to, otp, purpose = 'verify') => {
         </div>
     `;
 
-    await transport.sendMail({ from, to, subject, text, html });
+    const info = await transport.sendMail({ from, to, subject, text, html });
+    if (!info.accepted?.length || info.rejected?.length) {
+        const deliveryError = new Error('SMTP_RECIPIENT_REJECTED');
+        deliveryError.code = 'SMTP_RECIPIENT_REJECTED';
+        throw deliveryError;
+    }
 };
 
 module.exports = {

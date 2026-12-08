@@ -28,6 +28,8 @@ const AdminProducts = lazy(() => import('./pages/AdminProducts'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const AdminUsers = lazy(() => import('./pages/AdminUsers'));
 const AdminReviews = lazy(() => import('./pages/AdminReviews'));
+const AdminSuppliers = lazy(() => import('./pages/AdminSuppliers'));
+const AdminPromotions = lazy(() => import('./pages/AdminPromotions'));
 const AdminLayout = lazy(() => import('./components/AdminLayout'));
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
@@ -87,6 +89,8 @@ function AppLayout() {
                         <Route path="orders" element={<AdminOrders />} />
                         <Route path="users" element={<AdminUsers />} />
                         <Route path="reviews" element={<AdminReviews />} />
+                        <Route path="suppliers" element={<AdminSuppliers />} />
+                        <Route path="promotions" element={<AdminPromotions />} />
                         <Route path="profile" element={<AdminProfile />} />
                     </Route>
                 </Routes>

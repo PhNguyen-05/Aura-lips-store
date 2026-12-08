@@ -112,7 +112,7 @@ app.use(cors({
     credentials: true,
     exposedHeaders: ['X-Request-Id', 'X-Total-Count', 'X-Page', 'X-Page-Limit', 'X-Total-Pages'],
 }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '3mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(csrfProtection);
 
@@ -130,6 +130,7 @@ app.use('/api/promotions', require('./routes/promotion'));
 app.use('/api/cart', require('./routes/cart'));
 app.use('/api/orders', require('./routes/order'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/admin/suppliers', require('./routes/supplier'));
 app.use('/api/reviews', require('./routes/review'));
 
 // Test route

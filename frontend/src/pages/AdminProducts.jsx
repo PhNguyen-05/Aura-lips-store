@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Badge, Button, Col, Container, Form, Modal, Row, Spinner, Table } from 'react-bootstrap';
 import api from '../services/api.service';
 import { formatCurrency } from '../utils/formatters';
+import { isSaleActive } from '../utils/productRules';
 import { resolveImageUrl } from '../utils/imageUrl';
+import AuraPagination from '../components/AuraPagination';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 10;
 const EMPTY_FORM = {
     name: '', lineName: '', lineSlug: '', shadeCode: '', shadeName: '', sku: '',
-    price: '', originalPrice: '', stock: '', category: '', imageUrl: '', description: '', isFeatured: false,
+    price: '', originalPrice: '', stock: '', lowStockThreshold: 5, category: '', imageUrl: '', description: '', saleNote: '', featuredNote: '', isFeatured: false,
 };
 
 const getFormValues = (product) => ({
@@ -25,6 +27,8 @@ const getFormValues = (product) => ({
     imageUrl: product?.images?.[0] || '',
     description: product?.description || '',
     isFeatured: Boolean(product?.isFeatured),
+    lowStockThreshold: product?.lowStockThreshold ?? 5,
+    saleNote: product?.saleNote || '', featuredNote: product?.featuredNote || '',
 });
 
 const AdminProducts = () => {
@@ -42,6 +46,7 @@ const AdminProducts = () => {
     const [notice, setNotice] = useState('');
     const [editingProduct, setEditingProduct] = useState(undefined);
     const [form, setForm] = useState(EMPTY_FORM);
+    const [deleteTarget, setDeleteTarget] = useState(null);
 
     const statusParams = useMemo(() => {
         if (status === 'sale') return { onSale: 'true' };
@@ -110,10 +115,13 @@ const AdminProducts = () => {
             sku: form.sku.trim(),
             price: Number(form.price),
             stock: Number(form.stock),
+            lowStockThreshold: Number(form.lowStockThreshold),
             category: form.category,
             images: form.imageUrl.trim() ? [form.imageUrl.trim()] : [],
             description: form.description.trim(),
             isFeatured: form.isFeatured,
+            saleNote: form.saleNote.trim(),
+            featuredNote: form.featuredNote.trim(),
             originalPrice: form.originalPrice === '' ? null : Number(form.originalPrice),
         };
         try {
@@ -134,12 +142,14 @@ const AdminProducts = () => {
         }
     };
 
-    const handleDelete = async (product) => {
-        if (!window.confirm(`Xóa sản phẩm “${product.name}”? Thao tác này không thể hoàn tác.`)) return;
+    const handleDelete = async () => {
+        const product = deleteTarget;
+        if (!product) return;
         setError('');
         setNotice('');
         try {
             await api.delete(`/products/${product._id}`);
+            setDeleteTarget(null);
             setNotice('Đã xóa sản phẩm.');
             await fetchProducts();
         } catch (deleteError) {
@@ -147,12 +157,23 @@ const AdminProducts = () => {
         }
     };
 
+    const handleImage = (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) { setError('Vui lòng chọn tệp ảnh.'); return; }
+        if (file.size > 900 * 1024) { setError('Ảnh cần nhỏ hơn 900 KB.'); return; }
+        const reader = new FileReader();
+        reader.onload = () => setForm((current) => ({ ...current, imageUrl: String(reader.result || '') }));
+        reader.onerror = () => setError('Không đọc được tệp ảnh.');
+        reader.readAsDataURL(file);
+    };
+
     const updateForm = (event) => {
         const { name, value, type, checked } = event.target;
         setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
     };
 
-    const lowStockCount = products.filter((product) => product.stock > 0 && product.stock <= 5).length;
+    const lowStockCount = products.filter((product) => product.stock > 0 && product.stock <= (product.lowStockThreshold ?? 5)).length;
     const outOfStockCount = products.filter((product) => product.stock <= 0).length;
 
     return (
@@ -225,11 +246,11 @@ const AdminProducts = () => {
                                                 </div>
                                             </td>
                                             <td><strong>{product.category?.name || product.lineName || '—'}</strong><small className="d-block text-muted">{[product.shadeCode, product.shadeName].filter(Boolean).join(' · ') || 'Màu mặc định'}</small></td>
-                                            <td><strong className="aura-admin-price">{formatCurrency(product.price)}</strong>{product.originalPrice > product.price && <small className="d-block text-muted text-decoration-line-through">{formatCurrency(product.originalPrice)}</small>}</td>
-                                            <td><Badge bg={product.stock <= 0 ? 'danger' : product.stock <= 5 ? 'warning' : 'success'}>{product.stock <= 0 ? 'Hết hàng' : `${product.stock} sản phẩm`}</Badge></td>
+                                            <td><strong className="aura-admin-price">{formatCurrency(product.price)}</strong>{isSaleActive(product) && <small className="d-block text-muted text-decoration-line-through">{formatCurrency(product.originalPrice)}</small>}</td>
+                                            <td><Badge bg={product.stock <= 0 ? 'danger' : product.stock <= (product.lowStockThreshold ?? 5) ? 'warning' : 'success'}>{product.stock <= 0 ? 'Hết hàng' : product.stock <= (product.lowStockThreshold ?? 5) ? `Sắp hết · ${product.stock}` : `${product.stock} sản phẩm`}</Badge></td>
                                             <td><strong>{product.views || 0}</strong><small className="d-block text-muted">lượt xem</small><strong>{product.sold || 0}</strong><small className="ms-1 text-muted">đã bán</small></td>
-                                            <td><div className="aura-admin-tags">{product.isFeatured && <Badge className="aura-admin-tag-hot"><i className="bi bi-stars me-1" />Nổi bật</Badge>}{product.originalPrice > product.price && <Badge className="aura-admin-tag-sale">Sale</Badge>}{!product.isFeatured && !(product.originalPrice > product.price) && <span className="text-muted small">Thường</span>}</div></td>
-                                            <td><div className="aura-admin-row-actions"><Button variant="light" aria-label={`Sửa ${product.name}`} onClick={() => openEdit(product)}><i className="bi bi-pencil-square" /></Button><Button variant="light" className="aura-admin-delete" aria-label={`Xóa ${product.name}`} onClick={() => handleDelete(product)}><i className="bi bi-trash3" /></Button></div></td>
+                                            <td><div className="aura-admin-tags">{product.isFeatured && <Badge className="aura-admin-tag-hot"><i className="bi bi-stars me-1" />Nổi bật</Badge>}{isSaleActive(product) && <Badge className="aura-admin-tag-sale">Sale {Math.round((1 - product.price / product.originalPrice) * 100)}%</Badge>}{product.originalPrice > product.price && !isSaleActive(product) && <Badge bg="secondary">Chưa áp dụng sale</Badge>}{product.saleNote && <small className="d-block text-muted">{product.saleNote}</small>}{product.featuredNote && <small className="d-block text-muted">{product.featuredNote}</small>}{!product.isFeatured && !(product.originalPrice > product.price) && <span className="text-muted small">Thường</span>}</div></td>
+                                            <td><div className="aura-admin-row-actions"><Button variant="light" aria-label={`Sửa ${product.name}`} onClick={() => openEdit(product)}><i className="bi bi-pencil-square" /></Button><Button variant="light" className="aura-admin-delete" aria-label={`Xóa ${product.name}`} onClick={() => setDeleteTarget(product)}><i className="bi bi-trash3" /></Button></div></td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -237,7 +258,7 @@ const AdminProducts = () => {
                         </div>
                     )}
 
-                    {!loading && total > 0 && <div className="aura-admin-pagination"><span>Trang {page}/{totalPages} · {total} sản phẩm</span><div><Button variant="light" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Trước</Button><Button variant="light" disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)}>Sau</Button></div></div>}
+                    {!loading && total > 0 && <AuraPagination admin page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} label="sản phẩm" onPageChange={setPage} />}
                 </section>
             </Container>
 
@@ -257,8 +278,12 @@ const AdminProducts = () => {
                             <Col md={6}><Form.Group><Form.Label>SKU</Form.Label><Form.Control name="sku" value={form.sku} onChange={updateForm} /></Form.Group></Col>
                             <Col md={3}><Form.Group><Form.Label>Giá bán (đ) *</Form.Label><Form.Control name="price" type="number" min="0" step="1000" value={form.price} onChange={updateForm} required /></Form.Group></Col>
                             <Col md={3}><Form.Group><Form.Label>Giá gốc (đ)</Form.Label><Form.Control name="originalPrice" type="number" min="0" step="1000" value={form.originalPrice} onChange={updateForm} /></Form.Group></Col>
-                            <Col md={4}><Form.Group><Form.Label>Tồn kho *</Form.Label><Form.Control name="stock" type="number" min="0" step="1" value={form.stock} onChange={updateForm} required /></Form.Group></Col>
-                            <Col md={8}><Form.Group><Form.Label>Đường dẫn ảnh</Form.Label><Form.Control name="imageUrl" value={form.imageUrl} onChange={updateForm} placeholder="/romand/Tên dòng/1.jpg" /></Form.Group></Col>
+                            <Col md={4}><Form.Group><Form.Label>Tồn kho *</Form.Label><Form.Control name="stock" type="number" min="0" step="1" value={form.stock} onChange={updateForm} required /><Form.Text>{Number(form.stock) <= 0 ? 'Sản phẩm sẽ hiển thị trạng thái hết hàng.' : Number(form.stock) <= Number(form.lowStockThreshold) ? 'Sản phẩm sẽ được cảnh báo sắp hết.' : 'Tồn kho đang ở mức an toàn.'}</Form.Text></Form.Group></Col>
+                            <Col md={4}><Form.Group><Form.Label>Cảnh báo khi còn</Form.Label><Form.Control name="lowStockThreshold" type="number" min="0" step="1" value={form.lowStockThreshold} onChange={updateForm} /></Form.Group></Col>
+                            <Col md={4}><Form.Group><Form.Label>Chọn ảnh từ máy</Form.Label><Form.Control type="file" accept="image/*" onChange={handleImage} /><Form.Text>Tối đa 900 KB mỗi ảnh.</Form.Text></Form.Group></Col>
+                            <Col xs={12}><Form.Group><Form.Label>Đường dẫn ảnh (hoặc dữ liệu ảnh đã chọn)</Form.Label><Form.Control name="imageUrl" value={form.imageUrl.startsWith('data:') ? 'Ảnh đã chọn từ máy' : form.imageUrl} onChange={updateForm} placeholder="/romand/Tên dòng/1.jpg" readOnly={form.imageUrl.startsWith('data:')} />{form.imageUrl && <img className="mt-2 rounded-3" src={resolveImageUrl(form.imageUrl)} alt="Xem trước ảnh sản phẩm" style={{ width: 90, height: 90, objectFit: 'cover' }} />}</Form.Group></Col>
+                            <Col md={6}><Form.Group><Form.Label>Ghi chú nhãn sale</Form.Label><Form.Control name="saleNote" value={form.saleNote} onChange={updateForm} placeholder="Ví dụ: Xả kho màu bán chậm" maxLength={500} /></Form.Group></Col>
+                            <Col md={6}><Form.Group><Form.Label>Ghi chú nổi bật / hot</Form.Label><Form.Control name="featuredNote" value={form.featuredNote} onChange={updateForm} placeholder="Ví dụ: Được yêu thích tuần này" maxLength={500} /></Form.Group></Col>
                             <Col xs={12}><Form.Group><Form.Label>Mô tả</Form.Label><Form.Control as="textarea" rows={3} name="description" value={form.description} onChange={updateForm} maxLength={10000} /></Form.Group></Col>
                             <Col xs={12}><Form.Check type="switch" name="isFeatured" id="product-featured" checked={form.isFeatured} onChange={updateForm} label="Đánh dấu sản phẩm nổi bật trên cửa hàng" /></Col>
                         </Row>
@@ -267,6 +292,7 @@ const AdminProducts = () => {
                     <Modal.Footer><Button variant="light" onClick={closeModal} disabled={saving}>Hủy</Button><Button className="btn-aura" type="submit" disabled={saving}>{saving ? <><Spinner size="sm" className="me-2" />Đang lưu...</> : 'Lưu sản phẩm'}</Button></Modal.Footer>
                 </Form>
             </Modal>
+            <Modal show={Boolean(deleteTarget)} onHide={() => setDeleteTarget(null)} centered className="aura-admin-modal"><Modal.Header closeButton><Modal.Title>Xác nhận xóa</Modal.Title></Modal.Header><Modal.Body>Bạn có chắc muốn xóa sản phẩm “{deleteTarget?.name}”? Thao tác này không thể hoàn tác.</Modal.Body><Modal.Footer><Button variant="light" onClick={() => setDeleteTarget(null)}>Hủy</Button><Button variant="danger" onClick={() => void handleDelete()}>Xóa sản phẩm</Button></Modal.Footer></Modal>
         </div>
     );
 };

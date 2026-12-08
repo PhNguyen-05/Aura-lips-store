@@ -2,7 +2,7 @@ import { useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Alert, Card, Container, Row, Col, Button, Form, Spinner } from 'react-bootstrap';
 import { Swiper, SwiperSlide } from 'swiper/react';
-import { Navigation, Pagination, Autoplay, Thumbs } from 'swiper/modules';
+import { Navigation, Pagination, Thumbs } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
@@ -14,6 +14,7 @@ import { useAuth } from '../hooks/useAuth';
 import { CartContext } from '../context/cartContextValue';
 import { resolveImageList } from '../utils/imageUrl';
 import { formatCurrency, formatNumber } from '../utils/formatters';
+import { isSaleActive } from '../utils/productRules';
 
 const LINE_SHADE_COPY = {
     '3ce-velvet-lip-tint-plush': [
@@ -109,7 +110,9 @@ const ProductDetail = () => {
     const [loadError, setLoadError] = useState('');
     const [reviewData, setReviewData] = useState({ data: [], averageRating: 0, reviewCount: 0 });
     const [myReview, setMyReview] = useState(null);
-    const [reviewForm, setReviewForm] = useState({ rating: '5', title: '', comment: '' });
+    const [reviewForm, setReviewForm] = useState({ rating: '5', comment: '' });
+    const [replyDrafts, setReplyDrafts] = useState({});
+    const [replySavingId, setReplySavingId] = useState('');
     const [reviewLoading, setReviewLoading] = useState(false);
     const [reviewSaving, setReviewSaving] = useState(false);
     const [reviewMessage, setReviewMessage] = useState('');
@@ -163,8 +166,8 @@ const ProductDetail = () => {
             }
             setMyReview(ownReview);
             setReviewForm(ownReview
-                ? { rating: String(ownReview.rating), title: ownReview.title || '', comment: ownReview.comment || '' }
-                : { rating: '5', title: '', comment: '' });
+                ? { rating: String(ownReview.rating), comment: ownReview.comment || '' }
+                : { rating: '5', comment: '' });
         } catch {
             setReviewData({ data: [], averageRating: 0, reviewCount: 0 });
             setMyReview(null);
@@ -187,7 +190,7 @@ const ProductDetail = () => {
         setReviewError('');
         setReviewMessage('');
         try {
-            const payload = { productId: activeProduct._id, ...reviewForm, rating: Number(reviewForm.rating) };
+            const payload = { productId: activeProduct._id, rating: Number(reviewForm.rating), comment: reviewForm.comment };
             const response = myReview
                 ? await api.put(`/reviews/${myReview._id}`, payload)
                 : await api.post('/reviews', payload);
@@ -197,6 +200,27 @@ const ProductDetail = () => {
             setReviewError(error.response?.data?.message || 'Không thể gửi đánh giá.');
         } finally {
             setReviewSaving(false);
+        }
+    };
+
+    const handleReplySubmit = async (event, reviewId) => {
+        event.preventDefault();
+        if (!user) {
+            navigate('/login', { state: { from: `/product/${activeProduct._id}` } });
+            return;
+        }
+        const comment = (replyDrafts[reviewId] || '').trim();
+        if (!comment) return;
+        setReplySavingId(reviewId);
+        setReviewError('');
+        try {
+            await api.post(`/reviews/${reviewId}/replies`, { comment });
+            setReplyDrafts((current) => ({ ...current, [reviewId]: '' }));
+            await loadReviews(activeProduct._id);
+        } catch (error) {
+            setReviewError(error.response?.data?.message || 'Không thể gửi bình luận trả lời.');
+        } finally {
+            setReplySavingId('');
         }
     };
 
@@ -356,8 +380,7 @@ const ProductDetail = () => {
     }
 
     const showShadePicker = pickerItems.length > 1;
-    const isSaleEligible = activeProduct.stock > 0 && (activeProduct.stock >= 60 || (activeProduct.sold || 0) <= 100);
-    const discountPercent = isSaleEligible && activeProduct.originalPrice > activeProduct.price
+    const discountPercent = isSaleActive(activeProduct)
         ? Math.round(100 - ((activeProduct.price || 0) / activeProduct.originalPrice) * 100)
         : 0;
 
@@ -373,10 +396,9 @@ const ProductDetail = () => {
                     <Col lg={5} className="product-detail-media">
                         <Swiper
                             key={`main-${activeProduct.lineSlug || activeProduct._id}-${selectedPickerId || 'line'}`}
-                            modules={[Navigation, Pagination, Autoplay, Thumbs]}
+                            modules={[Navigation, Pagination, Thumbs]}
                             navigation
                             pagination={{ clickable: true }}
-                            autoplay={images.length > 1 ? { delay: 5000 } : false}
                             thumbs={{ swiper: thumbsSwiper && !thumbsSwiper.destroyed ? thumbsSwiper : null }}
                             onSlideChange={handleSlideChange}
                             initialSlide={activeProduct.variants?.length ? Math.max(0, pickerItems.findIndex((item) => item.id === selectedVariantId)) : selectedProductIndex}
@@ -557,27 +579,30 @@ const ProductDetail = () => {
                 {reviewMessage && <Alert variant="success" className="rounded-4 border-0">{reviewMessage}</Alert>}
                 {reviewError && <Alert variant="danger" className="rounded-4 border-0">{reviewError}</Alert>}
 
-                {user ? (
+                {user && user.role !== 'admin' ? (
                     <Card className="aura-review-form-card border-0 mb-4"><Card.Body className="p-3 p-md-4">
                         <h3 className="h5 fw-bold mb-1">{myReview ? 'Cập nhật đánh giá của bạn' : 'Viết đánh giá'}</h3>
-                        <p className="text-muted small mb-3">Chỉ tài khoản đã nhận sản phẩm mới có thể gửi đánh giá.</p>
+                        <p className="text-muted small mb-3">Chia sẻ đánh giá công khai với cộng đồng Aura Lips.</p>
                         <Form onSubmit={handleReviewSubmit}>
                             <Row className="g-3">
                                 <Col md={3}><Form.Label>Số sao</Form.Label><Form.Select className="aura-form-control" value={reviewForm.rating} onChange={(event) => setReviewForm((current) => ({ ...current, rating: event.target.value }))}>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} sao</option>)}</Form.Select></Col>
-                                <Col md={9}><Form.Label>Tiêu đề</Form.Label><Form.Control className="aura-form-control" maxLength={120} value={reviewForm.title} onChange={(event) => setReviewForm((current) => ({ ...current, title: event.target.value }))} placeholder="Điều bạn thích nhất?" /></Col>
-                                <Col xs={12}><Form.Label>Bình luận</Form.Label><Form.Control as="textarea" rows={3} className="aura-form-control" required maxLength={3000} value={reviewForm.comment} onChange={(event) => setReviewForm((current) => ({ ...current, comment: event.target.value }))} placeholder="Chia sẻ cảm nhận về màu son, chất son và trải nghiệm của bạn..." /></Col>
+                                <Col xs={12}><Form.Label>Bình luận</Form.Label><Form.Control as="textarea" rows={4} className="aura-form-control" required maxLength={3000} value={reviewForm.comment} onChange={(event) => setReviewForm((current) => ({ ...current, comment: event.target.value }))} placeholder="Chia sẻ cảm nhận về màu son, chất son và trải nghiệm của bạn..." /></Col>
                                 <Col xs={12}><Button className="btn-aura rounded-pill px-4" type="submit" disabled={reviewSaving}>{reviewSaving ? <><Spinner size="sm" className="me-2" />Đang gửi...</> : myReview ? 'Cập nhật đánh giá' : 'Gửi đánh giá'}</Button></Col>
                             </Row>
                         </Form>
                     </Card.Body></Card>
-                ) : <p className="text-muted">Đăng nhập và nhận hàng để chia sẻ đánh giá của bạn.</p>}
+                ) : user?.role === 'admin' ? <p className="text-muted">Admin có thể phản hồi bình luận trong trang quản lý đánh giá.</p> : <p className="text-muted"><Link to="/login" state={{ from: `/product/${activeProduct?._id}` }}>Đăng nhập</Link> để đánh giá và bình luận.</p>}
 
                 {reviewLoading ? <div className="aura-admin-loading"><Spinner animation="border" /><span>Đang tải đánh giá...</span></div> : reviewData.data.length ? (
                     <div className="aura-review-list">{reviewData.data.map((review) => <article className="aura-review-card" key={review._id}>
                         <div className="aura-review-avatar">{review.user?.name?.slice(0, 1)?.toUpperCase() || 'K'}</div>
-                        <div className="flex-grow-1"><div className="d-flex flex-wrap align-items-center gap-2"><strong>{review.user?.name || 'Khách hàng'}</strong><span className="aura-review-stars">{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span><small className="text-muted">{new Date(review.createdAt).toLocaleDateString('vi-VN')}</small></div>{review.title && <h3 className="h6 fw-bold mt-2 mb-1">{review.title}</h3>}<p className="mb-0 text-muted">{review.comment}</p></div>
+                        <div className="flex-grow-1"><div className="d-flex flex-wrap align-items-center gap-2"><strong>{review.user?.name || 'Khách hàng'}</strong><span className="aura-review-stars">{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span><small className="text-muted">{new Date(review.createdAt).toLocaleDateString('vi-VN')}</small></div><p className="mb-0 text-muted">{review.comment}</p>
+                            {!!review.replies?.length && <div className="mt-3 ps-3 border-start">{review.replies.map((reply) => <div className="mb-2" key={reply._id}><strong>{reply.user?.name || 'Người dùng'}</strong><small className="text-muted ms-2">{new Date(reply.createdAt).toLocaleDateString('vi-VN')}</small><p className="mb-0 text-muted">{reply.comment}</p></div>)}</div>}
+                            {review.adminReply && <div className="mt-3 rounded-3 bg-light p-3"><strong className="d-block text-aura">Phản hồi từ Aura Lips{review.repliedBy?.name ? ` · ${review.repliedBy.name}` : ''}</strong><span>{review.adminReply}</span></div>}
+                            {user && user.role !== 'admin' ? <Form className="mt-3" onSubmit={(event) => void handleReplySubmit(event, review._id)}><div className="d-flex flex-column flex-sm-row gap-2"><Form.Control aria-label={`Trả lời bình luận của ${review.user?.name || 'khách hàng'}`} value={replyDrafts[review._id] || ''} onChange={(event) => setReplyDrafts((current) => ({ ...current, [review._id]: event.target.value }))} placeholder="Viết bình luận trả lời..." maxLength={2000}/><Button type="submit" className="btn-aura rounded-pill" disabled={replySavingId === review._id || !(replyDrafts[review._id] || '').trim()}>{replySavingId === review._id ? <Spinner size="sm"/> : 'Trả lời'}</Button></div></Form> : !user && <small className="d-block mt-3"><Link to="/login" state={{ from: `/product/${activeProduct?._id}` }}>Đăng nhập để trả lời bình luận</Link></small>}
+                        </div>
                     </article>)}</div>
-                ) : <div className="aura-review-empty"><i className="bi bi-chat-square-heart" /><p>Chưa có đánh giá hiển thị. Hãy là người đầu tiên chia sẻ trải nghiệm sau khi nhận hàng.</p></div>}
+                ) : <div className="aura-review-empty"><i className="bi bi-chat-square-heart" /><p>Chưa có đánh giá hiển thị. Đăng nhập để chia sẻ cảm nhận đầu tiên về sản phẩm.</p></div>}
             </section>
 
             {similar.length > 0 && (

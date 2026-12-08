@@ -669,7 +669,8 @@ h1, h2, h3, h4, .font-display {
   justify-content: center;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: clamp(1.5rem, 4vw, 4rem);
   background: #fbfaf8;
 }
@@ -967,6 +968,9 @@ h1, h2, h3, h4, .font-display {
 .aura-home-hero-container { position: relative; display: flex; align-items: center; height: 100%; z-index: 1; }
 .aura-home-hero-copy { width: min(100%, 620px); padding: 4rem 0 5rem; color: #392f36; }
 .aura-home-hero-copy h1 { max-width: 620px; margin: 0 0 1rem; color: #392f36; font-family: var(--font-display); font-size: clamp(3rem, 6.3vw, 5.6rem); font-weight: 600; line-height: 0.98; letter-spacing: -0.035em; }
+.aura-home-hero-welcome { padding-top: 1.25rem; padding-bottom: 3rem; }
+.aura-home-hero-welcome h1 { max-width: 580px; font-size: clamp(2.65rem, 4.1vw, 4rem); line-height: 1.06; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.aura-home-hero-welcome .aura-home-hero-actions { margin-top: 1.4rem; }
 .aura-home-hero-copy p { max-width: 490px; margin: 0; color: #70656c; font-size: 1.05rem; line-height: 1.7; }
 .aura-home-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-top: 2rem; }
 .aura-home-button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.75rem 1.25rem; border-radius: 10px; font-size: 0.88rem; font-weight: 750; text-decoration: none; transition: transform 160ms ease, background 160ms ease, border-color 160ms ease; }
@@ -1015,6 +1019,34 @@ h1, h2, h3, h4, .font-display {
 .aura-home-member-card p { margin: .8rem 0 0; color: #756b71; font-size: .9rem; }
 .aura-home-button-dark { flex: 0 0 auto; border: 1px solid #392f36; background: #392f36; color: #fff !important; }
 .aura-home-button-dark:hover { background: #51414b; }
+.aura-shop-brand-filters { display: flex; flex-wrap: wrap; gap: .55rem; }
+.aura-shop-brand-filters .btn { padding: .55rem .95rem; border: 1px solid #eadfe4; border-radius: 999px; background: #fff; color: #675760; font-size: .82rem; font-weight: 700; }
+.aura-shop-brand-filters .btn.active,
+.aura-shop-brand-filters .btn:hover { border-color: #392f36; background: #392f36; color: #fff; }
+.aura-shop-brand-section { margin: 2.5rem 0 3.25rem; }
+.aura-shop-brand-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; padding-bottom: .8rem; border-bottom: 1px solid #eee6e8; }
+.aura-shop-brand-heading .aura-section-tag { margin-bottom: .2rem; }
+.aura-shop-brand-heading h2,
+.aura-shop-shade-heading h2 { margin: 0; color: #392f36; font-size: clamp(1.65rem, 3vw, 2.2rem); }
+.aura-shop-brand-heading > span,
+.aura-shop-shade-heading > span { color: #897c83; font-size: .82rem; white-space: nowrap; }
+.aura-shop-line-card { display: block; width: 100%; height: 100%; overflow: hidden; padding: 0; border: 1px solid #eee5e8; border-radius: 16px; background: #fff; color: inherit; text-align: left; box-shadow: 0 5px 18px rgba(57, 43, 51, .045); transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease; }
+.aura-shop-line-card:hover { transform: translateY(-3px); border-color: #e6b7c5; box-shadow: 0 14px 32px rgba(57, 43, 51, .12); }
+.aura-shop-line-image { position: relative; display: block; overflow: hidden; aspect-ratio: 1.15 / 1; background: linear-gradient(145deg, #fbf0f2, #f7f3ef); }
+.aura-shop-line-image img { width: 100%; height: 100%; object-fit: cover; transition: transform 220ms ease; }
+.aura-shop-line-card:hover .aura-shop-line-image img { transform: scale(1.045); }
+.aura-shop-line-sale,
+.aura-shop-line-hot { position: absolute; top: .65rem; padding: .38rem .6rem; border-radius: 999px; box-shadow: 0 3px 10px rgba(50, 32, 41, .15); font-size: .66rem; letter-spacing: .03em; }
+.aura-shop-line-sale { left: .65rem; background: #d9345b; }
+.aura-shop-line-hot { right: .65rem; background: #392f36; }
+.aura-shop-line-copy { display: grid; gap: .32rem; padding: .85rem .9rem 1rem; }
+.aura-shop-line-copy strong { overflow: hidden; color: #392f36; font-size: .94rem; text-overflow: ellipsis; white-space: nowrap; }
+.aura-shop-line-copy small { color: #8d8087; font-size: .75rem; }
+.aura-shop-line-copy > span { display: flex; align-items: center; justify-content: space-between; margin-top: .18rem; color: #95566d; font-size: .78rem; font-weight: 750; }
+.aura-shop-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; color: #92858c; font-size: .84rem; }
+.aura-shop-breadcrumb strong { color: #60525a; }
+.aura-shop-shade-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.5rem 0 1.1rem; }
+.aura-shop-empty { padding: 4rem 1rem; color: #857980; text-align: center; }
 
 @media (max-width: 1399.98px) and (min-width: 768px) {
   .aura-home-hero-image { max-width: min(43vw, 639px); }
@@ -1030,6 +1062,9 @@ h1, h2, h3, h4, .font-display {
   .aura-home-hero-container { height: 100%; align-items: flex-end; }
   .aura-home-hero-copy { padding: 2rem 0 4.5rem; }
   .aura-home-hero-copy h1 { font-size: clamp(2.8rem, 12vw, 4.25rem); }
+  .aura-home-hero-welcome { padding-top: 1rem; padding-bottom: 3.5rem; }
+  .aura-home-hero-welcome h1 { max-width: 100%; font-size: clamp(2rem, 8.6vw, 3rem); line-height: 1.08; }
+  .aura-home-hero-welcome .aura-home-hero-actions { margin-top: 1rem; }
   .aura-home-hero-copy p { font-size: .95rem; }
   .aura-home-button-quiet { display: none; }
   .aura-home-promise { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1045,10 +1080,25 @@ h1, h2, h3, h4, .font-display {
   .aura-home-member-card { align-items: flex-start; flex-direction: column; gap: 1.25rem; }
 }
 
+.aura-auth-notice-modal .modal-content { overflow: hidden; border: 1px solid #f0e4e8; border-radius: 22px; background: #fffdfc; box-shadow: 0 24px 80px rgba(57, 43, 51, .2); }
+.aura-auth-notice-modal h2 { color: #392f36; font-size: clamp(1.65rem, 4vw, 2.1rem); }
+.aura-auth-notice-message { color: #70656c; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.aura-auth-notice-icon { display: inline-grid; width: 62px; height: 62px; place-items: center; border-radius: 50%; background: #eaf5ef; color: #34845d; font-size: 1.65rem; }
+.aura-auth-notice-icon.danger { background: #fff0f0; color: #b63c4a; }
+.aura-auth-notice-icon.warning { background: #fff6e5; color: #a66d16; }
+
 @media (max-width: 480px) {
   .aura-home-section-heading { flex-direction: column; gap: .7rem; }
   .aura-home-text-link { margin-top: 0; }
   .aura-home-products.row { --bs-gutter-x: .7rem; --bs-gutter-y: 1rem; }
+}
+
+@media (max-width: 575.98px) {
+  .aura-shop-brand-section { margin: 1.8rem 0 2.5rem; }
+  .aura-shop-line-copy { padding: .7rem; }
+  .aura-shop-line-copy strong { font-size: .84rem; }
+  .aura-shop-line-copy > span { font-size: .7rem; }
+  .aura-shop-brand-heading > span { font-size: .72rem; }
 }
 
 .aura-section {
@@ -1290,6 +1340,14 @@ h1, h2, h3, h4, .font-display {
 .aura-admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.1rem; border-top: 1px solid #f1e9ec; color: var(--text-soft); font-size: 0.85rem; }
 .aura-admin-pagination > div { display: flex; gap: 0.5rem; }
 .aura-admin-pagination .btn { border: 1px solid #eadfe4; border-radius: 10px; color: var(--text-heading); }
+.aura-pagination { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0.25rem; color: var(--text-soft); }
+.aura-admin-pagination { padding-inline: 1.1rem; border-top: 1px solid #f1e9ec; font-size: 0.85rem; }
+.aura-pagination-summary { font-size: 0.85rem; white-space: nowrap; }
+.aura-pagination-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
+.aura-pagination-controls .page-link { min-width: 38px; border: 1px solid #eadfe4; border-radius: 10px !important; color: var(--text-heading); text-align: center; box-shadow: none; }
+.aura-pagination-controls .page-item.active .page-link { border-color: var(--rose-deep); background: var(--gradient-btn); color: #fff; }
+.aura-pagination-controls .page-item.disabled .page-link { background: #faf7f8; color: #b7aab0; }
+.aura-pagination-controls .page-link:hover:not([aria-disabled="true"]) { border-color: #df9db1; background: #fff2f6; color: var(--rose-deep); }
 .aura-admin-loading { display: flex; min-height: 250px; align-items: center; justify-content: center; gap: 0.7rem; color: var(--text-soft); }
 .aura-admin-loading .spinner-border { width: 1.4rem; height: 1.4rem; color: var(--rose-deep); }
 .aura-admin-alert { border: 0; border-radius: 14px; }
@@ -1367,6 +1425,9 @@ h1, h2, h3, h4, .font-display {
   .aura-admin-add-button { width: 100%; }
   .aura-admin-toolbar { grid-template-columns: 1fr; }
   .aura-admin-pagination { align-items: flex-start; flex-direction: column; }
+  .aura-pagination { align-items: flex-start; flex-direction: column; }
+  .aura-pagination-summary { white-space: normal; }
+  .aura-pagination-controls { width: 100%; }
   .aura-admin-pagination > div { width: 100%; }
   .aura-admin-pagination .btn { flex: 1; }
   .aura-admin-modal .modal-body { padding: 1rem; }
